@@ -8,10 +8,12 @@ import Footer from '@/components/Footer/Footer';
 import prisma from '@/lib/prisma';
 import { slugifyBrand } from '@/lib/brands';
 import { isOfferExpired, getNotExpiredWhere } from '@/lib/utils';
+import { rankPostFeaturedOffers } from '@/lib/featuredMatching';
 import styles from './offerDetail.module.css';
 import ShareButton from './ShareButton';
 import ReportOfferButton from './ReportOfferButton';
 import { OfferDetailSidebar } from './OfferRegionInfo';
+import PostFeaturedFreebies from './PostFeaturedFreebies';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,7 +53,7 @@ export default async function OfferDetailPage({ params }: PageProps) {
   const expired = isOfferExpired(offer.expiresAt);
   const notExpiredWhere = getNotExpiredWhere();
 
-  const [trendingOffers, latestOffers] = await Promise.all([
+  const [trendingOffers, latestOffers, candidateOffers] = await Promise.all([
     // Get trending freebies (excluding current offer and expired offers)
     prisma.offer.findMany({
       where: {
@@ -95,7 +97,55 @@ export default async function OfferDetailPage({ params }: PageProps) {
         { id: 'desc' },
       ],
     }),
+    // Get active non-expired candidates for automatic brand-mention / same-brand featured matching
+    prisma.offer.findMany({
+      where: {
+        id: { not: offer.id },
+        isActive: true,
+        ...notExpiredWhere,
+      },
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        brand: true,
+        shortDescription: true,
+        imageUrl: true,
+        logoUrl: true,
+        category: true,
+        specialCategory: true,
+        regions: true,
+        isFeatured: true,
+        sortOrder: true,
+        createdAt: true,
+      },
+    }),
   ]);
+
+  const postFeaturedOffers = rankPostFeaturedOffers(
+    {
+      id: offer.id,
+      title: offer.title,
+      brand: offer.brand,
+      shortDescription: offer.shortDescription,
+      fullDescription: offer.fullDescription,
+      category: offer.category,
+      specialCategory: offer.specialCategory,
+      tags: offer.tags,
+    },
+    candidateOffers
+  ).map((o) => ({
+    id: o.id,
+    slug: o.slug,
+    title: o.title,
+    brand: o.brand,
+    shortDescription: o.shortDescription,
+    imageUrl: o.imageUrl,
+    logoUrl: o.logoUrl,
+    category: o.category,
+    specialCategory: o.specialCategory,
+    regions: o.regions,
+  }));
 
   return (
     <>
@@ -103,8 +153,9 @@ export default async function OfferDetailPage({ params }: PageProps) {
 
       <main className={styles.detailPage}>
         <div className={styles.container}>
-          {/* Left content column */}
-          <article className={styles.mainContent}>
+          {/* Left content column (Post + Featured Freebies below post) */}
+          <div className={styles.mainColumn}>
+            <article className={styles.mainContent}>
             {/* Offer Hero Image with overlapping bottom-left Brand Logo Circle */}
             {offer.imageUrl && (
               <div className={styles.heroBannerContainer}>
@@ -267,7 +318,11 @@ export default async function OfferDetailPage({ params }: PageProps) {
                 </span>
               )}
             </div>
-          </article>
+            </article>
+
+            {/* Featured Freebies: below post on desktop (not in sidebar), first below post on mobile */}
+            <PostFeaturedFreebies offers={postFeaturedOffers} />
+          </div>
 
           {/* Right sidebar */}
           <OfferDetailSidebar
