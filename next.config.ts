@@ -35,6 +35,11 @@ const nextConfig: NextConfig = {
         destination: '/category/hosting-coding',
         permanent: true,
       },
+      {
+        source: '/category/education',
+        destination: '/category/learning',
+        permanent: true,
+      },
     ];
   },
   async rewrites() {

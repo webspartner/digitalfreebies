@@ -105,6 +105,7 @@ const CATEGORIES = [
   { name: 'Gaming', slug: 'gaming' },
   { name: 'VPN & Security', slug: 'vpn-security' },
   { name: 'Hosting & Coding', slug: 'hosting-coding' },
+  { name: 'Learning', slug: 'learning' },
   { name: 'Events', slug: 'events' },
   { name: 'Software', slug: 'software' },
   { name: 'Hardware', slug: 'hardware' },

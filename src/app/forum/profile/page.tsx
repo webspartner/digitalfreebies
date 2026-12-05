@@ -42,6 +42,7 @@ const CATEGORIES = [
   'Subscription',
   'VPN & Security',
   'Hosting & Coding',
+  'Learning',
   'Gaming',
   'Software',
   'Hardware',
