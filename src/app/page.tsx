@@ -79,18 +79,15 @@ export default async function HomePage() {
       {/* Ad slot: below header */}
       <div className="ad-slot ad-slot--leaderboard" id="ad-below-header" />
 
-      {/* Tall Purple Hero Band containing Featured Freebies above Weekly Freebies */}
-      <div className="heroPurpleBand">
-        {/* Featured Freebies Slider */}
-        {featuredOffers.length > 0 && (
-          <FeaturedFreebies offers={featuredOffers} />
-        )}
+      {/* Featured Freebies Slider */}
+      {featuredOffers.length > 0 && (
+        <FeaturedFreebies offers={featuredOffers} />
+      )}
 
-        {/* 4 Best Weekly Freebies (below Featured) */}
-        {weeklyOffers.length > 0 && (
-          <WeeklyFreebies offers={weeklyOffers} />
-        )}
-      </div>
+      {/* 3 Best Weekly Freebies (below Featured) */}
+      {weeklyOffers.length > 0 && (
+        <WeeklyFreebies offers={weeklyOffers} />
+      )}
 
       {/* Trending Offers Section */}
       {trendingOffers.length > 0 && (
