@@ -725,7 +725,6 @@ export default function OfferGrid({
                     type="button"
                     onClick={clearAllFilters}
                     className={styles.clearFiltersBtn}
-                    style={{ width: 'auto', padding: '8px 20px' }}
                   >
                     Reset Filters
                   </button>
