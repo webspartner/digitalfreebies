@@ -138,14 +138,14 @@
   display: flex;
   align-items: center;
   background: var(--color-gray-100);
-  border: 1px solid var(--color-primary);
+  border: 1px solid var(--color-gray-200);
   border-radius: var(--radius-full);
   overflow: hidden;
   transition: all var(--transition-base);
 }
 
 .searchBar:hover {
-  border-color: var(--color-primary-dark);
+  border-color: var(--color-gray-300);
 }
 
 .searchBar:focus-within {
