@@ -33,6 +33,7 @@ const STANDARD_CATEGORY_MAP: Record<string, string> = {
   gaming: 'Gaming',
   learning: 'Learning',
   education: 'Learning',
+  'cloud-storage': 'Cloud Storage',
   software: 'Software',
   hardware: 'Hardware',
   events: 'Events',

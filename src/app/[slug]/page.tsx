@@ -147,6 +147,8 @@ export default async function OfferDetailPage({ params }: PageProps) {
       ? 'VPN & Security'
       : offer.category === 'hosting-coding' || offer.category === 'hosting-web'
       ? 'Hosting & Coding'
+      : offer.category === 'cloud-storage' || offer.category === 'storage'
+      ? 'Cloud Storage'
       : offer.category === 'ai-tools'
       ? 'AI Tools'
       : offer.category

@@ -315,6 +315,9 @@ async function createOrUpdateSingleOffer(item: SingleOfferPayload) {
     'hosting & coding': 'hosting-coding',
     education: 'learning',
     courses: 'learning',
+    storage: 'cloud-storage',
+    cloud: 'cloud-storage',
+    'cloud storage': 'cloud-storage',
     'ai tools': 'ai-tools',
   };
   const rawCategory =
@@ -473,6 +476,7 @@ export async function GET() {
       'vpn-security',
       'hosting-coding',
       'learning',
+      'cloud-storage',
       'gaming',
       'software',
       'hardware',

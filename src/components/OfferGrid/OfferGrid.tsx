@@ -50,6 +50,7 @@ function formatCategoryLabel(slug: string): string {
   const lower = slug.toLowerCase();
   if (lower === 'vpns' || lower === 'vpn-security') return 'VPN & Security';
   if (lower === 'hosting-coding' || lower === 'hosting-web') return 'Hosting & Coding';
+  if (lower === 'cloud-storage' || lower === 'storage') return 'Cloud Storage';
   if (lower === 'ai-tools') return 'AI Tools';
   return slug
     .split('-')

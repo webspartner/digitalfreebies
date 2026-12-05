@@ -23,6 +23,7 @@ const CATEGORIES = [
   { slug: 'vpn-security', name: 'VPN & Security' },
   { slug: 'hosting-coding', name: 'Hosting & Coding' },
   { slug: 'learning', name: 'Learning' },
+  { slug: 'cloud-storage', name: 'Cloud Storage' },
   { slug: 'events', name: 'Events' },
   { slug: 'software', name: 'Software' },
   { slug: 'hardware', name: 'Hardware' },

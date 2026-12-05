@@ -106,6 +106,7 @@ const CATEGORIES = [
   { name: 'VPN & Security', slug: 'vpn-security' },
   { name: 'Hosting & Coding', slug: 'hosting-coding' },
   { name: 'Learning', slug: 'learning' },
+  { name: 'Cloud Storage', slug: 'cloud-storage' },
   { name: 'Events', slug: 'events' },
   { name: 'Software', slug: 'software' },
   { name: 'Hardware', slug: 'hardware' },
