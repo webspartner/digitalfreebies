@@ -68,7 +68,7 @@ export default async function OfferDetailPage({ params }: PageProps) {
     visitorCountryCode
   );
 
-  const [trendingOffers, latestOffers, candidateOffers] = await Promise.all([
+  const [trendingOffers, latestOffers, candidateOffers, offerCategoryRecord] = await Promise.all([
     // Get trending freebies (excluding current offer and expired offers)
     prisma.offer.findMany({
       where: {
@@ -135,7 +135,24 @@ export default async function OfferDetailPage({ params }: PageProps) {
         createdAt: true,
       },
     }),
+    prisma.category.findUnique({
+      where: { slug: offer.category },
+      select: { name: true },
+    }),
   ]);
+
+  const categoryDisplayName =
+    offerCategoryRecord?.name ||
+    (offer.category === 'vpn-security' || offer.category === 'vpns'
+      ? 'VPN & Security'
+      : offer.category === 'hosting-web'
+      ? 'Hosting & Web'
+      : offer.category === 'ai-tools'
+      ? 'AI Tools'
+      : offer.category
+          .split('-')
+          .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+          .join(' '));
 
   const postFeaturedOffers = rankPostFeaturedOffers(
     {
@@ -233,7 +250,7 @@ export default async function OfferDetailPage({ params }: PageProps) {
                 </Link>
               )}
               <Link href={`/category/${offer.category}`} className={styles.categoryBadge} style={{ opacity: 0.85 }}>
-                {offer.category.charAt(0).toUpperCase() + offer.category.slice(1)}
+                {categoryDisplayName}
               </Link>
               {offer.brand && (
                 <Link

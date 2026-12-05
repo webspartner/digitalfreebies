@@ -15,7 +15,17 @@ import {
 } from '@/lib/countryUrls';
 import { SpecificRegion } from '@/lib/regions';
 
-const CATEGORIES = ['streaming', 'subscription', 'vpns', 'gaming', 'education', 'software', 'hardware', 'events'];
+const CATEGORIES = [
+  { slug: 'ai-tools', name: 'AI Tools' },
+  { slug: 'streaming', name: 'Streaming' },
+  { slug: 'subscription', name: 'Subscription' },
+  { slug: 'gaming', name: 'Gaming' },
+  { slug: 'vpn-security', name: 'VPN & Security' },
+  { slug: 'hosting-web', name: 'Hosting & Web' },
+  { slug: 'events', name: 'Events' },
+  { slug: 'software', name: 'Software' },
+  { slug: 'hardware', name: 'Hardware' },
+];
 const SPECIAL_CATEGORIES = [
   'General Freebies',
   'Student Freebies',
@@ -28,7 +38,7 @@ const REGIONS = ['North America', 'Latin America', 'UK', 'Europe', 'Pacific Asia
 
 export default function NewOfferPage() {
   const { alert } = useDialog();
-  const [categories, setCategories] = useState<string[]>(CATEGORIES);
+  const [categories, setCategories] = useState<{ slug: string; name: string }[]>(CATEGORIES);
   const [specialCategories, setSpecialCategories] = useState<string[]>(SPECIAL_CATEGORIES);
   const [form, setForm] = useState({
     title: '',
@@ -76,7 +86,9 @@ export default function NewOfferPage() {
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data) && data.length > 0) {
-          const std = data.filter((c: { type: string }) => c.type !== 'special').map((c: { slug: string }) => c.slug);
+          const std = data
+            .filter((c: { type: string }) => c.type !== 'special')
+            .map((c: { slug: string; name: string }) => ({ slug: c.slug, name: c.name }));
           const spc = data.filter((c: { type: string }) => c.type === 'special').map((c: { name: string }) => c.name);
           if (std.length > 0) setCategories(std);
           if (spc.length > 0) setSpecialCategories(spc);
@@ -510,7 +522,7 @@ export default function NewOfferPage() {
                   onChange={(e) => setForm({ ...form, category: e.target.value })}
                 >
                   {categories.map((cat) => (
-                    <option key={cat} value={cat}>{cat.charAt(0).toUpperCase() + cat.slice(1)}</option>
+                    <option key={cat.slug} value={cat.slug}>{cat.name}</option>
                   ))}
                 </select>
               </div>

@@ -37,11 +37,12 @@ interface UserCommentItem {
 }
 
 const CATEGORIES = [
+  'AI Tools',
   'Streaming',
   'Subscription',
-  'VPNs',
+  'VPN & Security',
+  'Hosting & Web',
   'Gaming',
-  'Education',
   'Software',
   'Hardware',
   'Events',

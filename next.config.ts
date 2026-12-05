@@ -25,6 +25,11 @@ const nextConfig: NextConfig = {
         destination: '/terms-of-service',
         permanent: true,
       },
+      {
+        source: '/category/vpns',
+        destination: '/category/vpn-security',
+        permanent: true,
+      },
     ];
   },
   async rewrites() {

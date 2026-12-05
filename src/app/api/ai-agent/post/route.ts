@@ -297,10 +297,25 @@ async function createOrUpdateSingleOffer(item: SingleOfferPayload) {
       ? fullDescription.replace(/\*\*/g, '').replace(/\s+/g, ' ').slice(0, 180)
       : `Claim ${title} from ${brand} on DigitalFreebies.io.`;
 
-  const category =
+  const CATEGORY_SLUG_ALIASES: Record<string, string> = {
+    vpns: 'vpn-security',
+    vpn: 'vpn-security',
+    antivirus: 'vpn-security',
+    antiviruses: 'vpn-security',
+    security: 'vpn-security',
+    'vpn & security': 'vpn-security',
+    hosting: 'hosting-web',
+    domains: 'hosting-web',
+    'web-tools': 'hosting-web',
+    'website-tools': 'hosting-web',
+    'hosting & web': 'hosting-web',
+    'ai tools': 'ai-tools',
+  };
+  const rawCategory =
     typeof item.category === 'string' && item.category.trim()
       ? item.category.trim().toLowerCase()
       : 'software';
+  const category = CATEGORY_SLUG_ALIASES[rawCategory] || rawCategory;
 
   const specialCategory =
     typeof item.specialCategory === 'string' && item.specialCategory.trim()
@@ -446,11 +461,12 @@ export async function GET() {
     },
     acceptedContentTypes: ['application/json', 'multipart/form-data'],
     categories: [
+      'ai-tools',
       'streaming',
       'subscription',
-      'vpns',
+      'vpn-security',
+      'hosting-web',
       'gaming',
-      'education',
       'software',
       'hardware',
       'events',
@@ -462,6 +478,7 @@ export async function GET() {
       'Signups Freebies',
       'Trials Freebies',
       'Referrals Freebies',
+      'Giveaways',
     ],
     regions: [
       'North America',

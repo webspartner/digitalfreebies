@@ -47,7 +47,10 @@ type SortByOption = 'newest' | 'popular' | 'ending_soon';
 
 function formatCategoryLabel(slug: string): string {
   if (!slug) return 'Other';
-  if (slug.toLowerCase() === 'vpns') return 'VPNs';
+  const lower = slug.toLowerCase();
+  if (lower === 'vpns' || lower === 'vpn-security') return 'VPN & Security';
+  if (lower === 'hosting-web') return 'Hosting & Web';
+  if (lower === 'ai-tools') return 'AI Tools';
   return slug
     .split('-')
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))

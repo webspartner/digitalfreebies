@@ -8,11 +8,12 @@ import { useForumAuth } from '@/context/ForumAuthContext';
 import styles from '../forum.module.css';
 
 const CATEGORIES = [
+  'AI Tools',
   'Streaming',
   'Subscription',
-  'VPNs',
+  'VPN & Security',
+  'Hosting & Web',
   'Gaming',
-  'Education',
   'Software',
   'Hardware',
   'Events',

@@ -99,14 +99,15 @@ function RegionFlag({ region }: { region: string }) {
 }
 
 const CATEGORIES = [
+  { name: 'AI Tools', slug: 'ai-tools' },
   { name: 'Streaming', slug: 'streaming' },
   { name: 'Subscription', slug: 'subscription' },
-  { name: 'VPNs', slug: 'vpns' },
   { name: 'Gaming', slug: 'gaming' },
-  { name: 'Education', slug: 'education' },
+  { name: 'VPN & Security', slug: 'vpn-security' },
+  { name: 'Hosting & Web', slug: 'hosting-web' },
+  { name: 'Events', slug: 'events' },
   { name: 'Software', slug: 'software' },
   { name: 'Hardware', slug: 'hardware' },
-  { name: 'Events', slug: 'events' },
 ];
 
 const SPECIAL_CATEGORIES = [

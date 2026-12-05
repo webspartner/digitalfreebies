@@ -23,9 +23,12 @@ const SPECIAL_CATEGORY_MAP: Record<string, string> = {
 };
 
 const STANDARD_CATEGORY_MAP: Record<string, string> = {
+  'ai-tools': 'AI Tools',
   streaming: 'Streaming',
   subscription: 'Subscription',
-  vpns: 'VPNs',
+  'vpn-security': 'VPN & Security',
+  vpns: 'VPN & Security',
+  'hosting-web': 'Hosting & Web',
   gaming: 'Gaming',
   education: 'Education',
   software: 'Software',

@@ -75,11 +75,12 @@ export default function Footer({ hideNewsletter = false }: FooterProps) {
         <div className={styles.footerColumn}>
           <h4>Categories</h4>
           <div className={styles.footerLinks}>
+            <Link href="/category/ai-tools" className={styles.footerLink}>AI Tools</Link>
             <Link href="/category/streaming" className={styles.footerLink}>Streaming</Link>
             <Link href="/category/subscription" className={styles.footerLink}>Subscription</Link>
-            <Link href="/category/vpns" className={styles.footerLink}>VPNs</Link>
+            <Link href="/category/vpn-security" className={styles.footerLink}>VPN &amp; Security</Link>
+            <Link href="/category/hosting-web" className={styles.footerLink}>Hosting &amp; Web</Link>
             <Link href="/category/gaming" className={styles.footerLink}>Gaming</Link>
-            <Link href="/category/education" className={styles.footerLink}>Education</Link>
             <Link href="/category/software" className={styles.footerLink}>Software</Link>
           </div>
         </div>
