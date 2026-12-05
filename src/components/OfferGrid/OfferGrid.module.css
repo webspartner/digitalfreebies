@@ -356,25 +356,43 @@
 /* ---- Category / Freebies Filter Sidebar Layout ---- */
 .filterHeaderRow {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
+  gap: 12px;
+  flex-wrap: nowrap;
   margin-bottom: var(--space-6, 24px);
+}
+
+.filterHeaderTitleWrap {
+  min-width: 0;
 }
 
 .mobileFilterToggle {
   display: none;
   align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  border-radius: 9999px;
-  border: 1px solid var(--color-gray-300, #d1d5db);
-  background: #ffffff;
+  gap: 4px;
+  padding: 2px 0;
+  border: none;
+  background: transparent;
   color: var(--color-gray-900, #111827);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: color 0.15s ease;
+}
+
+.mobileFilterToggle:hover {
+  color: var(--color-primary, #6a0b9e);
+}
+
+.mobileFilterArrow {
+  transition: transform 0.2s ease;
+}
+
+.mobileFilterArrowOpen {
+  transform: rotate(180deg);
 }
 
 .filterLayout {

@@ -455,7 +455,7 @@ export default function OfferGrid({
       <section className={styles.gridSection}>
         <div className="container">
           <div className={styles.filterHeaderRow}>
-            <div>
+            <div className={styles.filterHeaderTitleWrap}>
               <h2 className={styles.gridTitle}>{title}</h2>
               {subtitle && <p className={styles.gridSubtitle}>{subtitle}</p>}
             </div>
@@ -463,9 +463,25 @@ export default function OfferGrid({
               type="button"
               className={styles.mobileFilterToggle}
               onClick={() => setMobileFiltersOpen((prev) => !prev)}
+              aria-expanded={mobileFiltersOpen}
             >
-              <span>{mobileFiltersOpen ? 'Hide Filters' : 'Filters & Sort'}</span>
-              {activeFilterCount > 0 && <span>({activeFilterCount})</span>}
+              <span>Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={`${styles.mobileFilterArrow} ${
+                  mobileFiltersOpen ? styles.mobileFilterArrowOpen : ''
+                }`}
+                aria-hidden="true"
+              >
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
             </button>
           </div>
 
