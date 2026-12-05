@@ -24,23 +24,36 @@ export default async function SearchPage({ searchParams }: PageProps) {
   const { q, region } = await searchParams;
   const query = q?.trim() || '';
 
-  const offers = await prisma.offer.findMany({
-    where: {
-      isActive: true,
-      ...(query && {
-        OR: [
-          { title: { contains: query } },
-          { brand: { contains: query } },
-          { shortDescription: { contains: query } },
-          { category: { contains: query } },
-        ],
-      }),
-    },
-    orderBy: [
-      { sortOrder: 'asc' },
-      { createdAt: 'desc' }
-    ],
-  });
+  const [offers, allDbCategories] = await Promise.all([
+    prisma.offer.findMany({
+      where: {
+        isActive: true,
+        ...(query && {
+          OR: [
+            { title: { contains: query } },
+            { brand: { contains: query } },
+            { shortDescription: { contains: query } },
+            { category: { contains: query } },
+          ],
+        }),
+      },
+      orderBy: [
+        { sortOrder: 'asc' },
+        { createdAt: 'desc' }
+      ],
+    }),
+    prisma.category.findMany({
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      select: { slug: true, name: true, type: true },
+    }),
+  ]);
+
+  const allStandardCategories = allDbCategories
+    .filter((c) => c.type !== 'special')
+    .map(({ slug: s, name }) => ({ slug: s, name }));
+  const allSpecialCategories = allDbCategories
+    .filter((c) => c.type === 'special')
+    .map(({ slug: s, name }) => ({ slug: s, name }));
 
   // Remove tags (Hot, New, Popular) from search results and move expired offers to the end
   const offersWithoutTags = sortExpiredLast(
@@ -64,6 +77,8 @@ export default async function SearchPage({ searchParams }: PageProps) {
         initialCount={12}
         showFilters
         filterContext="all"
+        allStandardCategories={allStandardCategories}
+        allSpecialCategories={allSpecialCategories}
       />
       <Footer />
     </>

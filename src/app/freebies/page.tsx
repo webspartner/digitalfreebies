@@ -19,30 +19,43 @@ export const metadata: Metadata = {
 };
 
 export default async function AllFreebiesPage() {
-  const offers = await prisma.offer.findMany({
-    where: { isActive: true },
-    select: {
-      id: true,
-      title: true,
-      slug: true,
-      brand: true,
-      shortDescription: true,
-      imageUrl: true,
-      logoUrl: true,
-      label: true,
-      category: true,
-      specialCategory: true,
-      regions: true,
-      expiresAt: true,
-      createdAt: true,
-      isTrending: true,
-      isFeatured: true,
-    },
-    orderBy: [
-      { sortOrder: 'asc' },
-      { createdAt: 'desc' },
-    ],
-  });
+  const [offers, allDbCategories] = await Promise.all([
+    prisma.offer.findMany({
+      where: { isActive: true },
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        brand: true,
+        shortDescription: true,
+        imageUrl: true,
+        logoUrl: true,
+        label: true,
+        category: true,
+        specialCategory: true,
+        regions: true,
+        expiresAt: true,
+        createdAt: true,
+        isTrending: true,
+        isFeatured: true,
+      },
+      orderBy: [
+        { sortOrder: 'asc' },
+        { createdAt: 'desc' },
+      ],
+    }),
+    prisma.category.findMany({
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      select: { slug: true, name: true, type: true },
+    }),
+  ]);
+
+  const allStandardCategories = allDbCategories
+    .filter((c) => c.type !== 'special')
+    .map(({ slug: s, name }) => ({ slug: s, name }));
+  const allSpecialCategories = allDbCategories
+    .filter((c) => c.type === 'special')
+    .map(({ slug: s, name }) => ({ slug: s, name }));
 
   const sortedOffers = sortExpiredLast(offers);
 
@@ -56,6 +69,8 @@ export default async function AllFreebiesPage() {
         initialCount={16}
         showFilters
         filterContext="all"
+        allStandardCategories={allStandardCategories}
+        allSpecialCategories={allSpecialCategories}
       />
       <Footer />
     </>

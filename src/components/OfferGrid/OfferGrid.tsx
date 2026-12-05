@@ -26,6 +26,11 @@ interface Offer {
   isFeatured?: boolean;
 }
 
+interface CategoryFacetItem {
+  slug: string;
+  name: string;
+}
+
 interface OfferGridProps {
   offers: Offer[];
   title?: string;
@@ -34,6 +39,8 @@ interface OfferGridProps {
   variant?: 'default' | 'compact';
   showFilters?: boolean;
   filterContext?: 'standard' | 'special' | 'all';
+  allStandardCategories?: CategoryFacetItem[];
+  allSpecialCategories?: CategoryFacetItem[];
 }
 
 type SortByOption = 'newest' | 'popular' | 'ending_soon';
@@ -84,6 +91,8 @@ export default function OfferGrid({
   variant = 'default',
   showFilters = false,
   filterContext = 'all',
+  allStandardCategories = [],
+  allSpecialCategories = [],
 }: OfferGridProps) {
   const { selectedRegion, setSelectedRegion } = useRegion();
   const regionLabel = REGION_LABELS[selectedRegion] || selectedRegion;
@@ -111,17 +120,35 @@ export default function OfferGrid({
     [rawOffers, selectedRegion]
   );
 
-  // Build dynamic filter facets with counts from region-matched offers
+  // Build dynamic filter facets with counts from region-matched offers,
+  // always including all categories from the database for cross-filtering.
   const standardCategoryOptions = useMemo(() => {
     const counts = new Map<string, number>();
     for (const o of regionOffers) {
       if (!o.category) continue;
       counts.set(o.category, (counts.get(o.category) || 0) + 1);
     }
-    return Array.from(counts.entries())
-      .map(([slug, count]) => ({ slug, label: formatCategoryLabel(slug), count }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-  }, [regionOffers]);
+
+    const seen = new Set<string>();
+    const list: { slug: string; label: string; count: number }[] = [];
+
+    for (const cat of allStandardCategories) {
+      seen.add(cat.slug);
+      list.push({
+        slug: cat.slug,
+        label: cat.name,
+        count: counts.get(cat.slug) || 0,
+      });
+    }
+
+    for (const [slug, count] of counts.entries()) {
+      if (!seen.has(slug)) {
+        list.push({ slug, label: formatCategoryLabel(slug), count });
+      }
+    }
+
+    return list;
+  }, [regionOffers, allStandardCategories]);
 
   const specialCategoryOptions = useMemo(() => {
     const counts = new Map<string, number>();
@@ -129,10 +156,26 @@ export default function OfferGrid({
       const sc = o.specialCategory || 'General Freebies';
       counts.set(sc, (counts.get(sc) || 0) + 1);
     }
-    return Array.from(counts.entries())
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [regionOffers]);
+
+    const seen = new Set<string>();
+    const list: { name: string; count: number }[] = [];
+
+    for (const cat of allSpecialCategories) {
+      seen.add(cat.name);
+      list.push({
+        name: cat.name,
+        count: counts.get(cat.name) || 0,
+      });
+    }
+
+    for (const [name, count] of counts.entries()) {
+      if (!seen.has(name)) {
+        list.push({ name, count });
+      }
+    }
+
+    return list;
+  }, [regionOffers, allSpecialCategories]);
 
   const brandOptions = useMemo(() => {
     const counts = new Map<string, number>();
@@ -395,11 +438,11 @@ export default function OfferGrid({
 
   const showSpecialFilter =
     (filterContext === 'standard' || filterContext === 'all') &&
-    specialCategoryOptions.length > 1;
+    specialCategoryOptions.length > 0;
   const showStandardFilter =
     (filterContext === 'special' || filterContext === 'all') &&
-    standardCategoryOptions.length > 1;
-  const showBrandFilter = brandOptions.length > 1;
+    standardCategoryOptions.length > 0;
+  const showBrandFilter = brandOptions.length > 0;
 
   const activeFilterCount =
     selectedStandardCats.length +

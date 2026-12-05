@@ -76,7 +76,20 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function BrandPage({ params }: PageProps) {
   const { slug } = await params;
-  const { brandName, offers } = await getBrandOffers(slug);
+  const [{ brandName, offers }, allDbCategories] = await Promise.all([
+    getBrandOffers(slug),
+    prisma.category.findMany({
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      select: { slug: true, name: true, type: true },
+    }),
+  ]);
+
+  const allStandardCategories = allDbCategories
+    .filter((c) => c.type !== 'special')
+    .map(({ slug: s, name }) => ({ slug: s, name }));
+  const allSpecialCategories = allDbCategories
+    .filter((c) => c.type === 'special')
+    .map(({ slug: s, name }) => ({ slug: s, name }));
 
   return (
     <>
@@ -88,6 +101,8 @@ export default async function BrandPage({ params }: PageProps) {
         initialCount={12}
         showFilters
         filterContext="all"
+        allStandardCategories={allStandardCategories}
+        allSpecialCategories={allSpecialCategories}
       />
       <Footer />
     </>
