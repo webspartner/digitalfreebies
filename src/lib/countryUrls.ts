@@ -4,6 +4,7 @@ export interface CountryUrlField {
   code: string;
   label: string;
   isDefault: boolean;
+  matchCountries?: readonly string[];
 }
 
 export const REGION_COUNTRY_FIELDS: Record<SpecificRegion, readonly CountryUrlField[]> = {
@@ -35,6 +36,15 @@ export const REGION_COUNTRY_FIELDS: Record<SpecificRegion, readonly CountryUrlFi
     { code: 'KR', label: 'South Korea', isDefault: false },
     { code: 'AU', label: 'Australia', isDefault: false },
     { code: 'ID', label: 'Indonesia', isDefault: false },
+    {
+      code: 'IR_PK_AF',
+      label: 'Iran / Pakistan / Afghanistan',
+      isDefault: false,
+      matchCountries: ['IR', 'PK', 'AF'],
+    },
+    { code: 'AE', label: 'UAE', isDefault: false },
+    { code: 'SA', label: 'Saudi Arabia', isDefault: false },
+    { code: 'TR', label: 'Turkey', isDefault: false },
   ],
 };
 
@@ -121,13 +131,18 @@ const COUNTRY_TO_REGION: Record<string, SpecificRegion> = {
   MT: 'Europe',
   TR: 'Europe',
 
-  // Pacific Asia
+  // Pacific Asia & Middle East
   JP: 'Pacific Asia',
   IN: 'Pacific Asia',
   RU: 'Pacific Asia',
   KR: 'Pacific Asia',
   AU: 'Pacific Asia',
   ID: 'Pacific Asia',
+  IR: 'Pacific Asia',
+  PK: 'Pacific Asia',
+  AF: 'Pacific Asia',
+  AE: 'Pacific Asia',
+  SA: 'Pacific Asia',
   CN: 'Pacific Asia',
   TW: 'Pacific Asia',
   HK: 'Pacific Asia',
@@ -137,7 +152,6 @@ const COUNTRY_TO_REGION: Record<string, SpecificRegion> = {
   TH: 'Pacific Asia',
   VN: 'Pacific Asia',
   PH: 'Pacific Asia',
-  PK: 'Pacific Asia',
   BD: 'Pacific Asia',
   LK: 'Pacific Asia',
   NP: 'Pacific Asia',
@@ -149,6 +163,13 @@ const COUNTRY_TO_REGION: Record<string, SpecificRegion> = {
   MN: 'Pacific Asia',
   KZ: 'Pacific Asia',
   UZ: 'Pacific Asia',
+  QA: 'Pacific Asia',
+  KW: 'Pacific Asia',
+  BH: 'Pacific Asia',
+  OM: 'Pacific Asia',
+  JO: 'Pacific Asia',
+  IQ: 'Pacific Asia',
+  LB: 'Pacific Asia',
 };
 
 function isValidHttpUrl(value: string): boolean {
@@ -185,14 +206,20 @@ export function parseCountryUrls(
   const result: Record<string, string> = {};
   for (const [key, val] of Object.entries(obj as Record<string, unknown>)) {
     const rawKey = key.trim().toUpperCase();
-    const normalizedKey =
-      rawKey === 'UK' ? 'GB' : rawKey === 'ASIA' ? 'JP' : rawKey;
+    let normalizedKey = rawKey;
+    if (rawKey === 'UK') normalizedKey = 'GB';
+    else if (rawKey === 'ASIA') normalizedKey = 'JP';
+    else if (rawKey === 'UAE' || rawKey === 'UEA') normalizedKey = 'AE';
+    else if (rawKey === 'IR' || rawKey === 'PK' || rawKey === 'AF') normalizedKey = 'IR_PK_AF';
+
     if (!VALID_COUNTRY_URL_CODES.has(normalizedKey)) continue;
     if (typeof val !== 'string') continue;
     const url = val.trim();
     if (url && isValidHttpUrl(url)) {
-      // Do not overwrite explicit JP with legacy ASIA alias
+      // Do not overwrite explicit canonical keys with legacy/shorthand aliases
       if (rawKey === 'ASIA' && result.JP) continue;
+      if ((rawKey === 'IR' || rawKey === 'PK' || rawKey === 'AF') && result.IR_PK_AF) continue;
+      if ((rawKey === 'UAE' || rawKey === 'UEA') && result.AE) continue;
       result[normalizedKey] = url;
     }
   }
@@ -315,9 +342,20 @@ export function resolveOfferUrlForCountry(
   const rawCode = (visitorCountryCode || '').trim().toUpperCase();
   const normalizedCode = rawCode === 'UK' ? 'GB' : rawCode;
 
-  // 1. Exact country match (within the offer's enabled regions)
-  if (normalizedCode && urls[normalizedCode]) {
-    return urls[normalizedCode];
+  // 1. Exact country match (including grouped fields like IR_PK_AF matching IR, PK, or AF)
+  if (normalizedCode) {
+    for (const r of regions) {
+      const fields = REGION_COUNTRY_FIELDS[r as SpecificRegion];
+      if (!fields) continue;
+      for (const field of fields) {
+        const matches =
+          field.code === normalizedCode ||
+          (field.matchCountries ? field.matchCountries.includes(normalizedCode) : false);
+        if (matches && urls[field.code]) {
+          return urls[field.code];
+        }
+      }
+    }
   }
 
   // 2. Visitor's parent region default match (if that region is enabled on the offer)
