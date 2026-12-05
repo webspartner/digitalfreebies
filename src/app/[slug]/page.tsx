@@ -145,8 +145,8 @@ export default async function OfferDetailPage({ params }: PageProps) {
     offerCategoryRecord?.name ||
     (offer.category === 'vpn-security' || offer.category === 'vpns'
       ? 'VPN & Security'
-      : offer.category === 'hosting-web'
-      ? 'Hosting & Web'
+      : offer.category === 'hosting-coding' || offer.category === 'hosting-web'
+      ? 'Hosting & Coding'
       : offer.category === 'ai-tools'
       ? 'AI Tools'
       : offer.category

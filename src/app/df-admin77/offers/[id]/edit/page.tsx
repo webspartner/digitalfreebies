@@ -23,7 +23,7 @@ const CATEGORIES = [
   { slug: 'subscription', name: 'Subscription' },
   { slug: 'gaming', name: 'Gaming' },
   { slug: 'vpn-security', name: 'VPN & Security' },
-  { slug: 'hosting-web', name: 'Hosting & Web' },
+  { slug: 'hosting-coding', name: 'Hosting & Coding' },
   { slug: 'events', name: 'Events' },
   { slug: 'software', name: 'Software' },
   { slug: 'hardware', name: 'Hardware' },

@@ -30,6 +30,11 @@ const nextConfig: NextConfig = {
         destination: '/category/vpn-security',
         permanent: true,
       },
+      {
+        source: '/category/hosting-web',
+        destination: '/category/hosting-coding',
+        permanent: true,
+      },
     ];
   },
   async rewrites() {

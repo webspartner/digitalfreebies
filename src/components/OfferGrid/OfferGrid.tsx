@@ -49,7 +49,7 @@ function formatCategoryLabel(slug: string): string {
   if (!slug) return 'Other';
   const lower = slug.toLowerCase();
   if (lower === 'vpns' || lower === 'vpn-security') return 'VPN & Security';
-  if (lower === 'hosting-web') return 'Hosting & Web';
+  if (lower === 'hosting-coding' || lower === 'hosting-web') return 'Hosting & Coding';
   if (lower === 'ai-tools') return 'AI Tools';
   return slug
     .split('-')
