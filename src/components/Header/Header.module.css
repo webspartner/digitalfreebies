@@ -77,8 +77,8 @@
 }
 
 .logoImage {
-  width: 160px;
-  height: 40px;
+  width: 144px;
+  height: 36px;
   object-fit: contain;
   filter: brightness(0.82) saturate(1.2) hue-rotate(8deg);
   transition: filter var(--transition-base);
@@ -90,8 +90,8 @@
 
 @media (min-width: 769px) {
   .logoImage {
-    width: 192px;
-    height: 48px;
+    width: 173px;
+    height: 43px;
   }
 
   .searchWrapper {
@@ -659,9 +659,9 @@
   align-items: center;
   gap: var(--space-2);
   padding: 7px 14px;
-  font-size: 13px;
+  font-size: 14.3px;
   font-weight: 500;
-  color: var(--color-gray-600);
+  color: #000000;
   white-space: nowrap;
   border-top: 2.5px solid transparent;
   margin-top: -1px;
@@ -784,9 +784,9 @@
   display: flex;
   align-items: center;
   padding: 10px 14px;
-  font-size: 14px;
+  font-size: 15.4px;
   font-weight: 600;
-  color: var(--color-gray-700);
+  color: #000000;
   text-decoration: none;
   border-radius: var(--radius-sm, 6px);
   border-left: 3px solid transparent;
@@ -841,8 +841,8 @@
   }
 
   .logoImage {
-    width: 145px;
-    height: 36px;
+    width: 130px;
+    height: 32px;
   }
 
   .regionButton {
@@ -892,7 +892,8 @@
 
   .categoryLink {
     padding: 8px 12px;
-    font-size: var(--font-size-xs);
+    font-size: 13.2px;
+    color: #000000;
   }
 }
 
