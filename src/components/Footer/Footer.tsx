@@ -21,8 +21,9 @@ export default function Footer({ hideNewsletter = false }: FooterProps) {
             <Image 
               src="/images/assets/logo_white.png" 
               alt="DigitalFreebies.io" 
-              width={160} 
-              height={40} 
+              width={885} 
+              height={149} 
+              unoptimized
               style={{ width: '160px', height: 'auto', objectFit: 'contain' }}
             />
           </div>

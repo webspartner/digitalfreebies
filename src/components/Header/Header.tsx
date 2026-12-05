@@ -408,12 +408,13 @@ export default function Header() {
         <div className={styles.mainHeaderContent}>
           {/* Logo */}
           <Link href="/" className={styles.logo}>
-            <Image 
-              src="/images/assets/logo.png" 
-              alt="DigitalFreebies.io" 
-              width={192} 
-              height={48} 
-              priority 
+            <Image
+              src="/images/assets/logo.png?v=2"
+              alt="DigitalFreebies.io"
+              width={885}
+              height={149}
+              priority
+              unoptimized
               className={styles.logoImage}
             />
           </Link>
