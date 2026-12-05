@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { verifyToken } from '@/lib/auth';
 import { createSlug } from '@/lib/utils';
 import { normalizeRegionsForSave, offerMatchesRegion } from '@/lib/regions';
+import { getPrimaryOfferUrl, sanitizeCountryUrlsForRegions } from '@/lib/countryUrls';
 
 // GET /api/offers - List offers with filters
 export async function GET(request: NextRequest) {
@@ -112,6 +113,7 @@ export async function POST(request: NextRequest) {
       imageUrl,
       logoUrl,
       offerUrl,
+      countryUrls,
       termsUrl,
       category,
       specialCategory,
@@ -126,7 +128,11 @@ export async function POST(request: NextRequest) {
       expiresAt,
     } = body;
 
-    if (!title || !brand || !shortDescription || !offerUrl || !category) {
+    const normalizedRegions = normalizeRegionsForSave(regions);
+    const sanitizedCountryUrls = sanitizeCountryUrlsForRegions(countryUrls, normalizedRegions);
+    const resolvedPrimaryUrl = getPrimaryOfferUrl(offerUrl, sanitizedCountryUrls, normalizedRegions);
+
+    if (!title || !brand || !shortDescription || !resolvedPrimaryUrl || !category) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
@@ -147,11 +153,12 @@ export async function POST(request: NextRequest) {
         metaDescription: metaDescription || null,
         imageUrl: imageUrl || null,
         logoUrl: logoUrl || null,
-        offerUrl,
+        offerUrl: resolvedPrimaryUrl,
+        countryUrls: JSON.stringify(sanitizedCountryUrls),
         termsUrl: termsUrl ? termsUrl.trim() : null,
         category,
         specialCategory: specialCategory || 'General Freebies',
-        regions: JSON.stringify(normalizeRegionsForSave(regions)),
+        regions: JSON.stringify(normalizedRegions),
         label: label || null,
         isFeatured: isFeatured || false,
         isTrending: Boolean(isTrending),

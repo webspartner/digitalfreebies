@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  serverExternalPackages: ['geoip-country'],
   // Allow other devices on the local network to access the dev server
   allowedDevOrigins: [
     '192.168.1.8',

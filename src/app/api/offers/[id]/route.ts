@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { verifyToken } from '@/lib/auth';
 import { logActivity } from '@/lib/audit';
 import { normalizeRegionsForSave } from '@/lib/regions';
+import { getPrimaryOfferUrl, sanitizeCountryUrlsForRegions } from '@/lib/countryUrls';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -38,10 +39,45 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     }
 
     const { id } = await params;
+    const offerId = parseInt(id);
     const body = await request.json();
 
+    let computedRegionsJson: string | undefined;
+    let computedCountryUrlsJson: string | undefined;
+    let computedOfferUrl: string | undefined =
+      body.offerUrl !== undefined ? String(body.offerUrl).trim() : undefined;
+
+    if (body.regions !== undefined || body.countryUrls !== undefined) {
+      const existing = await prisma.offer.findUnique({
+        where: { id: offerId },
+        select: { regions: true, countryUrls: true, offerUrl: true },
+      });
+
+      const effectiveRegions = normalizeRegionsForSave(
+        body.regions !== undefined ? body.regions : existing?.regions
+      );
+      const effectiveCountryUrls = sanitizeCountryUrlsForRegions(
+        body.countryUrls !== undefined ? body.countryUrls : existing?.countryUrls,
+        effectiveRegions
+      );
+
+      if (body.regions !== undefined) {
+        computedRegionsJson = JSON.stringify(effectiveRegions);
+      }
+      computedCountryUrlsJson = JSON.stringify(effectiveCountryUrls);
+
+      const primaryUrl = getPrimaryOfferUrl(
+        computedOfferUrl ?? existing?.offerUrl,
+        effectiveCountryUrls,
+        effectiveRegions
+      );
+      if (primaryUrl) {
+        computedOfferUrl = primaryUrl;
+      }
+    }
+
     const offer = await prisma.offer.update({
-      where: { id: parseInt(id) },
+      where: { id: offerId },
       data: {
         ...(body.title !== undefined && { title: body.title }),
         ...(body.slug !== undefined && { slug: body.slug }),
@@ -52,11 +88,12 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
         ...(body.metaDescription !== undefined && { metaDescription: body.metaDescription || null }),
         ...(body.imageUrl !== undefined && { imageUrl: body.imageUrl }),
         ...(body.logoUrl !== undefined && { logoUrl: body.logoUrl }),
-        ...(body.offerUrl !== undefined && { offerUrl: body.offerUrl }),
+        ...(computedOfferUrl !== undefined && { offerUrl: computedOfferUrl }),
+        ...(computedCountryUrlsJson !== undefined && { countryUrls: computedCountryUrlsJson }),
         ...(body.termsUrl !== undefined && { termsUrl: body.termsUrl ? body.termsUrl.trim() : null }),
         ...(body.category !== undefined && { category: body.category }),
         ...(body.specialCategory !== undefined && { specialCategory: body.specialCategory }),
-        ...(body.regions !== undefined && { regions: JSON.stringify(normalizeRegionsForSave(body.regions)) }),
+        ...(computedRegionsJson !== undefined && { regions: computedRegionsJson }),
         ...(body.label !== undefined && { label: body.label || null }),
         ...(body.isFeatured !== undefined && { isFeatured: body.isFeatured }),
         ...(body.isTrending !== undefined && { isTrending: Boolean(body.isTrending) }),

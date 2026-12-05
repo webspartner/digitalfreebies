@@ -6,7 +6,14 @@ import Link from 'next/link';
 import styles from '../../admin.module.css';
 import AdminNav from '@/components/AdminNav/AdminNav';
 import AdminImageUpload from '@/components/AdminImageUpload/AdminImageUpload';
+import AdminRegionUrls from '@/components/AdminRegionUrls/AdminRegionUrls';
 import { useDialog } from '@/components/ConfirmDialog/ConfirmDialog';
+import {
+  getPrimaryOfferUrl,
+  REGION_COUNTRY_FIELDS,
+  sanitizeCountryUrlsForRegions,
+} from '@/lib/countryUrls';
+import { SpecificRegion } from '@/lib/regions';
 
 const CATEGORIES = ['streaming', 'subscription', 'vpns', 'gaming', 'education', 'software', 'hardware', 'events'];
 const SPECIAL_CATEGORIES = [
@@ -18,13 +25,6 @@ const SPECIAL_CATEGORIES = [
   'Referrals Freebies',
 ];
 const REGIONS = ['North America', 'Latin America', 'UK', 'Europe', 'Pacific Asia'];
-const REGION_LABELS: Record<string, string> = {
-  'North America': 'N. America',
-  'Latin America': 'S. America',
-  'UK': 'UK',
-  'Europe': 'Europe',
-  'Pacific Asia': 'Asia',
-};
 
 export default function NewOfferPage() {
   const { alert } = useDialog();
@@ -38,6 +38,7 @@ export default function NewOfferPage() {
     metaTitle: '',
     metaDescription: '',
     offerUrl: '',
+    countryUrls: {} as Record<string, string>,
     termsUrl: '',
     category: 'streaming',
     specialCategory: 'General Freebies',
@@ -166,23 +167,30 @@ export default function NewOfferPage() {
     []
   );
 
+  const isGlobal = REGIONS.every((r) => form.regions.includes(r));
+  const primaryOfferUrl = getPrimaryOfferUrl(
+    form.offerUrl,
+    form.countryUrls,
+    form.regions
+  );
+
   // Automatic debounce trigger when Title or Freebie URL changes
   useEffect(() => {
     if (!aiAutoFillEnabled) return;
     const cleanTitle = form.title.trim();
-    const cleanUrl = form.offerUrl.trim();
+    const cleanUrl = primaryOfferUrl.trim();
     if (cleanTitle.length < 4 && cleanUrl.length < 8) return;
 
     const timer = setTimeout(() => {
-      runGeminiAutoFill(form.title, form.offerUrl, false);
+      runGeminiAutoFill(form.title, primaryOfferUrl, false);
     }, 1100);
 
     return () => clearTimeout(timer);
-  }, [form.title, form.offerUrl, aiAutoFillEnabled, runGeminiAutoFill]);
+  }, [form.title, primaryOfferUrl, aiAutoFillEnabled, runGeminiAutoFill]);
 
   const handleAcceptSuggestedTitle = () => {
     if (!suggestedTitle) return;
-    const newSignature = `${suggestedTitle.toLowerCase()}|||${form.offerUrl.trim().toLowerCase()}`;
+    const newSignature = `${suggestedTitle.toLowerCase()}|||${primaryOfferUrl.trim().toLowerCase()}`;
     lastAutoFilledRef.current = newSignature;
     setForm((prev) => ({ ...prev, title: suggestedTitle }));
     setSuggestedTitle('');
@@ -201,11 +209,20 @@ export default function NewOfferPage() {
     }));
   };
 
-  const isGlobal = REGIONS.every(r => form.regions.includes(r));
   const handleGlobalToggle = () => {
-    setForm(prev => ({
+    setForm((prev) => ({
       ...prev,
-      regions: isGlobal ? [] : [...REGIONS]
+      regions: isGlobal ? [] : [...REGIONS],
+    }));
+  };
+
+  const handleCountryUrlChange = (code: string, url: string) => {
+    setForm((prev) => ({
+      ...prev,
+      countryUrls: {
+        ...prev.countryUrls,
+        [code]: url,
+      },
     }));
   };
 
@@ -216,6 +233,38 @@ export default function NewOfferPage() {
       setError('Please select at least one region.');
       return;
     }
+
+    const sanitizedCountryUrls = isGlobal
+      ? {}
+      : sanitizeCountryUrlsForRegions(form.countryUrls, form.regions);
+
+    if (isGlobal) {
+      if (!form.offerUrl.trim()) {
+        setError('Please enter the Freebie URL.');
+        return;
+      }
+    } else {
+      for (const r of form.regions) {
+        const fields = REGION_COUNTRY_FIELDS[r as SpecificRegion];
+        const defaultField = fields?.find((f) => f.isDefault) || fields?.[0];
+        if (defaultField && !sanitizedCountryUrls[defaultField.code]) {
+          setError(`Please enter a valid ${defaultField.label} URL (Default).`);
+          return;
+        }
+      }
+    }
+
+    const finalOfferUrl = getPrimaryOfferUrl(
+      form.offerUrl,
+      sanitizedCountryUrls,
+      form.regions
+    );
+
+    if (!finalOfferUrl) {
+      setError('Please enter a valid Freebie URL.');
+      return;
+    }
+
     setLoading(true);
 
     const token = localStorage.getItem('admin_token');
@@ -228,6 +277,8 @@ export default function NewOfferPage() {
         },
         body: JSON.stringify({
           ...form,
+          offerUrl: finalOfferUrl,
+          countryUrls: sanitizedCountryUrls,
           label: form.label || null,
         }),
       });
@@ -277,7 +328,7 @@ export default function NewOfferPage() {
           >
             <button
               type="button"
-              onClick={() => runGeminiAutoFill(form.title, form.offerUrl, true)}
+              onClick={() => runGeminiAutoFill(form.title, primaryOfferUrl, true)}
               disabled={aiGenerating}
               className={styles.formSubmitBtn}
               style={{ padding: '9px 16px', fontSize: '13px' }}
@@ -303,7 +354,7 @@ export default function NewOfferPage() {
                   onChange={(e) => setForm({ ...form, title: e.target.value })}
                   onBlur={() => {
                     if (aiAutoFillEnabled && form.title.trim()) {
-                      runGeminiAutoFill(form.title, form.offerUrl, false);
+                      runGeminiAutoFill(form.title, primaryOfferUrl, false);
                     }
                   }}
                   placeholder="e.g., YouTube Premium — 1 Month Free Trial"
@@ -425,24 +476,22 @@ export default function NewOfferPage() {
                 />
               </div>
 
-              <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Freebie URL *</label>
-                <input
-                  type="url"
-                  className={styles.formInput}
-                  value={form.offerUrl}
-                  onChange={(e) => setForm({ ...form, offerUrl: e.target.value })}
-                  onBlur={() => {
-                    if (aiAutoFillEnabled && form.offerUrl.trim()) {
-                      runGeminiAutoFill(form.title, form.offerUrl, false);
-                    }
-                  }}
-                  placeholder="https://..."
-                  required
-                />
-              </div>
+              <AdminRegionUrls
+                regions={form.regions}
+                offerUrl={form.offerUrl}
+                countryUrls={form.countryUrls}
+                onToggleGlobal={handleGlobalToggle}
+                onToggleRegion={handleRegionToggle}
+                onOfferUrlChange={(url) => setForm((prev) => ({ ...prev, offerUrl: url }))}
+                onCountryUrlChange={handleCountryUrlChange}
+                onPrimaryUrlBlur={(url) => {
+                  if (aiAutoFillEnabled && url) {
+                    runGeminiAutoFill(form.title, url, false);
+                  }
+                }}
+              />
 
-              <div className={styles.formGroup}>
+              <div className={`${styles.formGroup} ${styles.formGridFull}`}>
                 <label className={styles.formLabel}>Terms for using with Freebie Link (Optional)</label>
                 <input
                   type="url"
@@ -487,30 +536,6 @@ export default function NewOfferPage() {
                   value={form.expiresAt}
                   onChange={(e) => setForm({ ...form, expiresAt: e.target.value })}
                 />
-              </div>
-
-              <div className={`${styles.formGroup} ${styles.formGridFull}`}>
-                <label className={styles.formLabel}>Regions</label>
-                <div className={styles.regionCheckboxes}>
-                  <label className={styles.regionCheckbox} style={{ fontWeight: 700, color: 'var(--color-primary)' }}>
-                    <input
-                      type="checkbox"
-                      checked={isGlobal}
-                      onChange={handleGlobalToggle}
-                    />
-                    <span>Global (All)</span>
-                  </label>
-                  {REGIONS.map((region) => (
-                    <label key={region} className={styles.regionCheckbox}>
-                      <input
-                        type="checkbox"
-                        checked={form.regions.includes(region)}
-                        onChange={() => handleRegionToggle(region)}
-                      />
-                      <span>{REGION_LABELS[region] || region}</span>
-                    </label>
-                  ))}
-                </div>
               </div>
 
               <div className={`${styles.formGroup} ${styles.formGridFull}`}>

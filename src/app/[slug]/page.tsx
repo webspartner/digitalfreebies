@@ -1,5 +1,6 @@
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
+import { headers } from 'next/headers';
 import Link from 'next/link';
 import Image from 'next/image';
 import type { Metadata } from 'next';
@@ -9,6 +10,8 @@ import prisma from '@/lib/prisma';
 import { slugifyBrand } from '@/lib/brands';
 import { isOfferExpired, getNotExpiredWhere } from '@/lib/utils';
 import { rankPostFeaturedOffers } from '@/lib/featuredMatching';
+import { getVisitorCountryCodeFromHeaders } from '@/lib/geoip';
+import { resolveOfferUrlForCountry } from '@/lib/countryUrls';
 import styles from './offerDetail.module.css';
 import ShareButton from './ShareButton';
 import ReportOfferButton from './ReportOfferButton';
@@ -52,6 +55,18 @@ export default async function OfferDetailPage({ params }: PageProps) {
 
   const expired = isOfferExpired(offer.expiresAt);
   const notExpiredWhere = getNotExpiredWhere();
+
+  // Resolve the visitor's IP country to select the matching regional/country freebie URL
+  const headersList = await headers();
+  const visitorCountryCode = getVisitorCountryCodeFromHeaders(headersList);
+  const resolvedOfferUrl = resolveOfferUrlForCountry(
+    {
+      offerUrl: offer.offerUrl,
+      countryUrls: offer.countryUrls,
+      regions: offer.regions,
+    },
+    visitorCountryCode
+  );
 
   const [trendingOffers, latestOffers, candidateOffers] = await Promise.all([
     // Get trending freebies (excluding current offer and expired offers)
@@ -288,7 +303,7 @@ export default async function OfferDetailPage({ params }: PageProps) {
             {/* CTA buttons */}
             <div className={styles.ctaSection}>
               <a
-                href={offer.offerUrl}
+                href={resolvedOfferUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={styles.ctaButton}

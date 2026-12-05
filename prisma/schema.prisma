@@ -19,6 +19,7 @@ model Offer {
   imageUrl        String?
   logoUrl         String?
   offerUrl        String
+  countryUrls     String   @default("{}")
   termsUrl        String?
   category        String
   specialCategory String   @default("General Freebies")

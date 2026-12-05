@@ -7,8 +7,15 @@ import { use } from 'react';
 import styles from '../../../admin.module.css';
 import AdminNav from '@/components/AdminNav/AdminNav';
 import AdminImageUpload from '@/components/AdminImageUpload/AdminImageUpload';
+import AdminRegionUrls from '@/components/AdminRegionUrls/AdminRegionUrls';
 import { useDialog } from '@/components/ConfirmDialog/ConfirmDialog';
-import { parseOfferRegions } from '@/lib/regions';
+import { isOfferGlobal, parseOfferRegions, SpecificRegion } from '@/lib/regions';
+import {
+  getPrimaryOfferUrl,
+  parseCountryUrls,
+  REGION_COUNTRY_FIELDS,
+  sanitizeCountryUrlsForRegions,
+} from '@/lib/countryUrls';
 
 const CATEGORIES = ['streaming', 'subscription', 'vpns', 'gaming', 'education', 'software', 'hardware', 'events'];
 const SPECIAL_CATEGORIES = [
@@ -20,13 +27,6 @@ const SPECIAL_CATEGORIES = [
   'Referrals Freebies',
 ];
 const REGIONS = ['North America', 'Latin America', 'UK', 'Europe', 'Pacific Asia'];
-const REGION_LABELS: Record<string, string> = {
-  'North America': 'N. America',
-  'Latin America': 'S. America',
-  'UK': 'UK',
-  'Europe': 'Europe',
-  'Pacific Asia': 'Asia',
-};
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -45,6 +45,7 @@ export default function EditOfferPage({ params }: PageProps) {
     metaTitle: '',
     metaDescription: '',
     offerUrl: '',
+    countryUrls: {} as Record<string, string>,
     termsUrl: '',
     category: 'streaming',
     specialCategory: 'General Freebies',
@@ -160,6 +161,17 @@ export default function EditOfferPage({ params }: PageProps) {
       const data = await res.json();
 
       const regions = parseOfferRegions(data.regions);
+      const parsedCountryUrls = parseCountryUrls(data.countryUrls);
+
+      // If an older region-specific offer had no countryUrls saved yet, prefill its first region's default with offerUrl
+      if (!isOfferGlobal(regions) && Object.keys(parsedCountryUrls).length === 0 && data.offerUrl) {
+        const firstRegion = regions[0] as SpecificRegion | undefined;
+        const fields = firstRegion ? REGION_COUNTRY_FIELDS[firstRegion] : undefined;
+        const defaultField = fields?.find((f) => f.isDefault) || fields?.[0];
+        if (defaultField) {
+          parsedCountryUrls[defaultField.code] = data.offerUrl;
+        }
+      }
 
       setSlug(data.slug || '');
       setForm({
@@ -170,6 +182,7 @@ export default function EditOfferPage({ params }: PageProps) {
         metaTitle: data.metaTitle || '',
         metaDescription: data.metaDescription || '',
         offerUrl: data.offerUrl || '',
+        countryUrls: parsedCountryUrls,
         termsUrl: data.termsUrl || '',
         category: data.category || 'streaming',
         specialCategory: data.specialCategory || 'General Freebies',
@@ -202,11 +215,27 @@ export default function EditOfferPage({ params }: PageProps) {
     }));
   };
 
-  const isGlobal = REGIONS.every(r => form.regions.includes(r));
+  const isGlobal = REGIONS.every((r) => form.regions.includes(r));
+  const primaryOfferUrl = getPrimaryOfferUrl(
+    form.offerUrl,
+    form.countryUrls,
+    form.regions
+  );
+
   const handleGlobalToggle = () => {
-    setForm(prev => ({
+    setForm((prev) => ({
       ...prev,
-      regions: isGlobal ? [] : [...REGIONS]
+      regions: isGlobal ? [] : [...REGIONS],
+    }));
+  };
+
+  const handleCountryUrlChange = (code: string, url: string) => {
+    setForm((prev) => ({
+      ...prev,
+      countryUrls: {
+        ...prev.countryUrls,
+        [code]: url,
+      },
     }));
   };
 
@@ -218,6 +247,38 @@ export default function EditOfferPage({ params }: PageProps) {
       setError('Please select at least one region.');
       return;
     }
+
+    const sanitizedCountryUrls = isGlobal
+      ? {}
+      : sanitizeCountryUrlsForRegions(form.countryUrls, form.regions);
+
+    if (isGlobal) {
+      if (!form.offerUrl.trim()) {
+        setError('Please enter the Freebie URL.');
+        return;
+      }
+    } else {
+      for (const r of form.regions) {
+        const fields = REGION_COUNTRY_FIELDS[r as SpecificRegion];
+        const defaultField = fields?.find((f) => f.isDefault) || fields?.[0];
+        if (defaultField && !sanitizedCountryUrls[defaultField.code]) {
+          setError(`Please enter a valid ${defaultField.label} URL (Default).`);
+          return;
+        }
+      }
+    }
+
+    const finalOfferUrl = getPrimaryOfferUrl(
+      form.offerUrl,
+      sanitizedCountryUrls,
+      form.regions
+    );
+
+    if (!finalOfferUrl) {
+      setError('Please enter a valid Freebie URL.');
+      return;
+    }
+
     setLoading(true);
 
     const token = localStorage.getItem('admin_token');
@@ -230,6 +291,8 @@ export default function EditOfferPage({ params }: PageProps) {
         },
         body: JSON.stringify({
           ...form,
+          offerUrl: finalOfferUrl,
+          countryUrls: sanitizedCountryUrls,
           label: form.label || null,
           expiresAt: form.expiresAt || null,
         }),
@@ -304,9 +367,9 @@ export default function EditOfferPage({ params }: PageProps) {
                 View Freebie Page ↗
               </Link>
             )}
-            {form.offerUrl && (
+            {primaryOfferUrl && (
               <a
-                href={form.offerUrl}
+                href={primaryOfferUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={`${styles.actionBtn} ${styles.editBtn}`}
@@ -335,7 +398,7 @@ export default function EditOfferPage({ params }: PageProps) {
           >
             <button
               type="button"
-              onClick={() => runGeminiAutoFill(form.title, form.offerUrl)}
+              onClick={() => runGeminiAutoFill(form.title, primaryOfferUrl)}
               disabled={aiGenerating}
               className={styles.formSubmitBtn}
               style={{ padding: '9px 16px', fontSize: '13px' }}
@@ -454,24 +517,18 @@ export default function EditOfferPage({ params }: PageProps) {
                 />
               </div>
 
-              <div className={styles.formGroup}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <label className={styles.formLabel}>Freebie URL *</label>
-                  {form.offerUrl && (
-                    <a
-                      href={form.offerUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{ fontSize: '12px', fontWeight: 600, color: '#0066ff', textDecoration: 'none' }}
-                    >
-                      View Link ↗
-                    </a>
-                  )}
-                </div>
-                <input type="url" className={styles.formInput} value={form.offerUrl} onChange={(e) => setForm({ ...form, offerUrl: e.target.value })} required />
-              </div>
+              <AdminRegionUrls
+                regions={form.regions}
+                offerUrl={form.offerUrl}
+                countryUrls={form.countryUrls}
+                onToggleGlobal={handleGlobalToggle}
+                onToggleRegion={handleRegionToggle}
+                onOfferUrlChange={(url) => setForm((prev) => ({ ...prev, offerUrl: url }))}
+                onCountryUrlChange={handleCountryUrlChange}
+                showViewLink
+              />
 
-              <div className={styles.formGroup}>
+              <div className={`${styles.formGroup} ${styles.formGridFull}`}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <label className={styles.formLabel}>Terms for using with Freebie Link (Optional)</label>
                   {form.termsUrl && (
@@ -511,22 +568,6 @@ export default function EditOfferPage({ params }: PageProps) {
               <div className={styles.formGroup}>
                 <label className={styles.formLabel}>Expires At</label>
                 <input type="date" className={styles.formInput} value={form.expiresAt} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })} />
-              </div>
-
-              <div className={`${styles.formGroup} ${styles.formGridFull}`}>
-                <label className={styles.formLabel}>Regions</label>
-                <div className={styles.regionCheckboxes}>
-                  <label className={styles.regionCheckbox} style={{ fontWeight: 700, color: 'var(--color-primary)' }}>
-                    <input type="checkbox" checked={isGlobal} onChange={handleGlobalToggle} />
-                    <span>Global (All)</span>
-                  </label>
-                  {REGIONS.map((region) => (
-                    <label key={region} className={styles.regionCheckbox}>
-                      <input type="checkbox" checked={form.regions.includes(region)} onChange={() => handleRegionToggle(region)} />
-                      <span>{REGION_LABELS[region] || region}</span>
-                    </label>
-                  ))}
-                </div>
               </div>
 
               <div className={`${styles.formGroup} ${styles.formGridFull}`}>
