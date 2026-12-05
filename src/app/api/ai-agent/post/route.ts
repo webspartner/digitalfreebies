@@ -4,6 +4,11 @@ import path from 'path';
 import prisma from '@/lib/prisma';
 import { createSlug } from '@/lib/utils';
 import { normalizeRegionsForSave } from '@/lib/regions';
+import {
+  getPrimaryOfferUrl,
+  REGION_COUNTRY_FIELDS,
+  sanitizeCountryUrlsForRegions,
+} from '@/lib/countryUrls';
 import { getTechnicalSettings } from '@/lib/technicalSettings';
 import { logActivity } from '@/lib/audit';
 
@@ -195,6 +200,7 @@ interface SingleOfferPayload {
   metaTitle?: string;
   metaDescription?: string;
   offerUrl?: string;
+  countryUrls?: Record<string, string> | string;
   termsUrl?: string;
   category?: string;
   specialCategory?: string;
@@ -216,15 +222,62 @@ interface SingleOfferPayload {
   downloadImages?: boolean;
 }
 
+const REGION_INPUT_ALIASES: Record<string, string> = {
+  us: 'North America',
+  usa: 'North America',
+  'n. america': 'North America',
+  'north america': 'North America',
+  's. america': 'Latin America',
+  'south america': 'Latin America',
+  'latin america': 'Latin America',
+  uk: 'UK',
+  'united kingdom': 'UK',
+  europe: 'Europe',
+  eu: 'Europe',
+  asia: 'Pacific Asia',
+  'pacific asia': 'Pacific Asia',
+};
+
+function mapRegionAliases(list: string[]): string[] {
+  return list.map((item) => {
+    const clean = item.trim();
+    return REGION_INPUT_ALIASES[clean.toLowerCase()] || clean;
+  });
+}
+
 async function createOrUpdateSingleOffer(item: SingleOfferPayload) {
   const title = typeof item.title === 'string' ? item.title.trim() : '';
-  const offerUrl = typeof item.offerUrl === 'string' ? item.offerUrl.trim() : '';
+  const rawOfferUrl = typeof item.offerUrl === 'string' ? item.offerUrl.trim() : '';
 
   if (!title) {
     throw new Error('Missing required field: "title"');
   }
+
+  let rawRegions: string | string[] | null | undefined = item.regions;
+  if (typeof rawRegions === 'string') {
+    const trimmed = rawRegions.trim();
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        rawRegions = Array.isArray(parsed) ? parsed.map(String) : trimmed.split(',').map((s) => s.trim());
+      } catch {
+        rawRegions = trimmed.split(',').map((s) => s.trim());
+      }
+    } else if (trimmed.toLowerCase() === 'global' || trimmed === '') {
+      rawRegions = [];
+    } else {
+      rawRegions = trimmed.split(',').map((s) => s.trim());
+    }
+  }
+  const aliasedRegions = Array.isArray(rawRegions) ? mapRegionAliases(rawRegions) : rawRegions;
+  const normalizedRegions = normalizeRegionsForSave(aliasedRegions);
+  const sanitizedCountryUrls = sanitizeCountryUrlsForRegions(item.countryUrls, normalizedRegions);
+  const offerUrl = getPrimaryOfferUrl(rawOfferUrl, sanitizedCountryUrls, normalizedRegions);
+
   if (!offerUrl) {
-    throw new Error(`Missing required field: "offerUrl" for "${title}"`);
+    throw new Error(
+      `Missing required field: provide "offerUrl" (for Global) or "countryUrls" (for regional offers) for "${title}"`
+    );
   }
 
   const brand =
@@ -269,24 +322,6 @@ async function createOrUpdateSingleOffer(item: SingleOfferPayload) {
     brand,
     downloadRemote
   );
-
-  let rawRegions: string | string[] | null | undefined = item.regions;
-  if (typeof rawRegions === 'string') {
-    const trimmed = rawRegions.trim();
-    if (trimmed.startsWith('[')) {
-      try {
-        const parsed = JSON.parse(trimmed);
-        rawRegions = Array.isArray(parsed) ? parsed.map(String) : trimmed.split(',').map((s) => s.trim());
-      } catch {
-        rawRegions = trimmed.split(',').map((s) => s.trim());
-      }
-    } else if (trimmed.toLowerCase() === 'global' || trimmed === '') {
-      rawRegions = [];
-    } else {
-      rawRegions = trimmed.split(',').map((s) => s.trim());
-    }
-  }
-  const normalizedRegions = normalizeRegionsForSave(rawRegions);
 
   const parseBool = (val: unknown, defaultVal: boolean): boolean => {
     if (typeof val === 'boolean') return val;
@@ -349,6 +384,7 @@ async function createOrUpdateSingleOffer(item: SingleOfferPayload) {
           imageUrl: resolvedImageUrl ?? existing.imageUrl,
           logoUrl: resolvedLogoUrl ?? existing.logoUrl,
           offerUrl,
+          countryUrls: JSON.stringify(sanitizedCountryUrls),
           termsUrl,
           category,
           specialCategory,
@@ -379,6 +415,7 @@ async function createOrUpdateSingleOffer(item: SingleOfferPayload) {
       imageUrl: resolvedImageUrl,
       logoUrl: resolvedLogoUrl,
       offerUrl,
+      countryUrls: JSON.stringify(sanitizedCountryUrls),
       termsUrl,
       category,
       specialCategory,
@@ -433,10 +470,18 @@ export async function GET() {
       'Europe',
       'Pacific Asia',
     ],
+    countryUrlRouting: {
+      description:
+        'When regions is Global (all 5 regions or omitted), send a single "offerUrl". When specific region(s) are selected, pass "countryUrls" with ISO codes for IP-based automatic routing on the single Go to Freebie button. Visitors whose IP does not match a listed country automatically open the Default (first) link of that region.',
+      byRegion: REGION_COUNTRY_FIELDS,
+    },
     fields: {
       title: 'string (REQUIRED) — e.g. "YouTube Premium — 3 Months Free Trial"',
       brand: 'string (REQUIRED) — e.g. "YouTube"',
-      offerUrl: 'string (REQUIRED) — External link to claim the freebie',
+      offerUrl:
+        'string (REQUIRED for Global; optional if countryUrls provides the region default) — External link to claim the freebie',
+      countryUrls:
+        'object | JSON string (optional, used when specific region(s) are selected) — Keys by region: North America: { US (default), CA } | Europe: { DE (default), IT, FR, ES } | Latin America: { BR (default), CO, AR, PE, MX } | UK: { GB (default), IE } | Pacific Asia: { ASIA (default) }',
       shortDescription: 'string (REQUIRED) — 1-2 sentence summary shown on cards',
       fullDescription:
         'string (optional) — Detailed guide. Use "**Heading**" on its own line for headings and "- item" for bullet points.',
@@ -445,7 +490,7 @@ export async function GET() {
       specialCategory:
         'string (optional, default: "General Freebies") — One of the specialCategories listed above',
       regions:
-        'string[] | string (optional, default: all regions / Global) — e.g. ["North America", "UK", "Europe"]',
+        'string[] | string (optional, default: all regions / Global) — e.g. ["Europe"] or ["North America"] or ["Latin America"] or ["UK"] or ["Pacific Asia"]. Aliases like "US", "South America", "Asia", "Global" are also accepted.',
       imageUrl:
         'string (optional) — Remote https:// image URL (auto-downloaded to server), data:image/...;base64,... string, or /images/... path',
       imageBase64: 'string (optional) — Base64-encoded main offer banner image',
@@ -469,11 +514,16 @@ export async function GET() {
         'Listen to ad-free music with offline downloads for 3 months completely free.',
       fullDescription:
         'Enjoy 3 months of Spotify Premium at no cost.\n\n**How to Claim**\n- Click Go to Freebie below\n- Sign in or create a new Spotify account\n- Activate your 3-month free trial\n\n**Important Terms**\n- New Premium subscribers only\n- Cancel anytime before the trial ends to avoid charges',
-      offerUrl: 'https://www.spotify.com/premium/',
+      regions: ['Europe'],
+      countryUrls: {
+        DE: 'https://www.spotify.com/de/premium/',
+        IT: 'https://www.spotify.com/it/premium/',
+        FR: 'https://www.spotify.com/fr/premium/',
+        ES: 'https://www.spotify.com/es/premium/',
+      },
       termsUrl: 'https://www.spotify.com/legal/premium-promotional-offer-terms/',
       category: 'streaming',
       specialCategory: 'Trials Freebies',
-      regions: ['North America', 'UK', 'Europe'],
       imageUrl: 'https://example.com/spotify-banner.jpg',
       logoUrl: 'https://example.com/spotify-logo.png',
       isFeatured: false,
@@ -510,6 +560,7 @@ export async function POST(request: NextRequest) {
         metaTitle: (formData.get('metaTitle') as string) || undefined,
         metaDescription: (formData.get('metaDescription') as string) || undefined,
         offerUrl: (formData.get('offerUrl') as string) || undefined,
+        countryUrls: (formData.get('countryUrls') as string) || undefined,
         termsUrl: (formData.get('termsUrl') as string) || undefined,
         category: (formData.get('category') as string) || undefined,
         specialCategory: (formData.get('specialCategory') as string) || undefined,

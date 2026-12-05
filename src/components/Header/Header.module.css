@@ -77,8 +77,8 @@
 }
 
 .logoImage {
-  width: 144px;
-  height: 36px;
+  width: 160px;
+  height: 40px;
   object-fit: contain;
   filter: brightness(0.82) saturate(1.2) hue-rotate(8deg);
   transition: filter var(--transition-base);
