@@ -481,7 +481,7 @@ export async function GET() {
       offerUrl:
         'string (REQUIRED for Global; optional if countryUrls provides the region default) — External link to claim the freebie',
       countryUrls:
-        'object | JSON string (optional, used when specific region(s) are selected) — Keys by region: North America: { US (default), CA } | Europe: { DE (default), IT, FR, ES } | Latin America: { BR (default), CO, AR, PE, MX } | UK: { GB (default), IE } | Pacific Asia: { ASIA (default) }',
+        'object | JSON string (optional, used when specific region(s) are selected) — Keys by region: North America: { US (default), CA } | Europe: { DE (default), IT, FR, ES } | Latin America: { BR (default), CO, AR, PE, MX } | UK: { GB (default), IE } | Pacific Asia: { JP (default), IN, RU, KR, AU, ID }',
       shortDescription: 'string (REQUIRED) — 1-2 sentence summary shown on cards',
       fullDescription:
         'string (optional) — Detailed guide. Use "**Heading**" on its own line for headings and "- item" for bullet points.',

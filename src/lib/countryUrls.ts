@@ -29,7 +29,12 @@ export const REGION_COUNTRY_FIELDS: Record<SpecificRegion, readonly CountryUrlFi
     { code: 'IE', label: 'Ireland', isDefault: false },
   ],
   'Pacific Asia': [
-    { code: 'ASIA', label: 'Asia', isDefault: true },
+    { code: 'JP', label: 'Japan', isDefault: true },
+    { code: 'IN', label: 'India', isDefault: false },
+    { code: 'RU', label: 'Russia', isDefault: false },
+    { code: 'KR', label: 'South Korea', isDefault: false },
+    { code: 'AU', label: 'Australia', isDefault: false },
+    { code: 'ID', label: 'Indonesia', isDefault: false },
   ],
 };
 
@@ -118,7 +123,11 @@ const COUNTRY_TO_REGION: Record<string, SpecificRegion> = {
 
   // Pacific Asia
   JP: 'Pacific Asia',
+  IN: 'Pacific Asia',
+  RU: 'Pacific Asia',
   KR: 'Pacific Asia',
+  AU: 'Pacific Asia',
+  ID: 'Pacific Asia',
   CN: 'Pacific Asia',
   TW: 'Pacific Asia',
   HK: 'Pacific Asia',
@@ -128,19 +137,18 @@ const COUNTRY_TO_REGION: Record<string, SpecificRegion> = {
   TH: 'Pacific Asia',
   VN: 'Pacific Asia',
   PH: 'Pacific Asia',
-  ID: 'Pacific Asia',
-  IN: 'Pacific Asia',
   PK: 'Pacific Asia',
   BD: 'Pacific Asia',
   LK: 'Pacific Asia',
   NP: 'Pacific Asia',
-  AU: 'Pacific Asia',
   NZ: 'Pacific Asia',
   KH: 'Pacific Asia',
   LA: 'Pacific Asia',
   MM: 'Pacific Asia',
   BN: 'Pacific Asia',
   MN: 'Pacific Asia',
+  KZ: 'Pacific Asia',
+  UZ: 'Pacific Asia',
 };
 
 function isValidHttpUrl(value: string): boolean {
@@ -176,11 +184,15 @@ export function parseCountryUrls(
 
   const result: Record<string, string> = {};
   for (const [key, val] of Object.entries(obj as Record<string, unknown>)) {
-    const normalizedKey = key.trim().toUpperCase() === 'UK' ? 'GB' : key.trim().toUpperCase();
+    const rawKey = key.trim().toUpperCase();
+    const normalizedKey =
+      rawKey === 'UK' ? 'GB' : rawKey === 'ASIA' ? 'JP' : rawKey;
     if (!VALID_COUNTRY_URL_CODES.has(normalizedKey)) continue;
     if (typeof val !== 'string') continue;
     const url = val.trim();
     if (url && isValidHttpUrl(url)) {
+      // Do not overwrite explicit JP with legacy ASIA alias
+      if (rawKey === 'ASIA' && result.JP) continue;
       result[normalizedKey] = url;
     }
   }
