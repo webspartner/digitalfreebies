@@ -46,7 +46,7 @@ export default function PostFeaturedFreebies({
           id="post-featured-freebies-heading"
           className={styles.sidebarTitle}
         >
-          Featured Freebies
+          Related Freebies
         </h2>
       </div>
       <div className={styles.sidebarList}>
