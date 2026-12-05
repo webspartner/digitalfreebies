@@ -135,11 +135,10 @@
   padding: 8px 20px;
   font-size: var(--font-size-sm);
   font-weight: 600;
-  color: var(--color-primary);
-  background: var(--color-white);
-  border: 1.5px solid var(--color-primary);
-  border-radius: var(--radius-full);
-  transition: all var(--transition-fast);
+  border: 1.5px solid transparent;
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
 }
 
 .card:hover .cardButton {

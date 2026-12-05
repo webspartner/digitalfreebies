@@ -62,6 +62,8 @@ export default async function SearchPage({ searchParams }: PageProps) {
             : undefined
         }
         initialCount={12}
+        showFilters
+        filterContext="all"
       />
       <Footer />
     </>

@@ -33,6 +33,9 @@ const getBrandOffers = cache(async (slug: string) => {
       specialCategory: true,
       regions: true,
       expiresAt: true,
+      createdAt: true,
+      isTrending: true,
+      isFeatured: true,
     },
     orderBy: [
       { sortOrder: 'asc' },
@@ -83,6 +86,8 @@ export default async function BrandPage({ params }: PageProps) {
         title={`${brandName} Freebies`}
         subtitle={`Browse all our verified ${brandName} freebies, trials, and promotions.`}
         initialCount={12}
+        showFilters
+        filterContext="all"
       />
       <Footer />
     </>

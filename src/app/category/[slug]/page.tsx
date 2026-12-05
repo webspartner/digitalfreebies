@@ -87,6 +87,9 @@ export default async function CategoryPage({ params }: PageProps) {
       specialCategory: true,
       regions: true,
       expiresAt: true,
+      createdAt: true,
+      isTrending: true,
+      isFeatured: true,
     },
     orderBy: [
       { sortOrder: 'asc' },
@@ -103,6 +106,8 @@ export default async function CategoryPage({ params }: PageProps) {
         offers={sortedOffers}
         title={`${categoryName} Offers`}
         initialCount={12}
+        showFilters
+        filterContext={isSpecial ? 'special' : 'standard'}
       />
       <Footer />
     </>

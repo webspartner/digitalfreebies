@@ -34,6 +34,9 @@ export default async function AllFreebiesPage() {
       specialCategory: true,
       regions: true,
       expiresAt: true,
+      createdAt: true,
+      isTrending: true,
+      isFeatured: true,
     },
     orderBy: [
       { sortOrder: 'asc' },
@@ -51,6 +54,8 @@ export default async function AllFreebiesPage() {
         title="All Freebies"
         subtitle="Browse all our verified digital freebies, trials, and promotions."
         initialCount={16}
+        showFilters
+        filterContext="all"
       />
       <Footer />
     </>

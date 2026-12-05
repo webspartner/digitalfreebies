@@ -5,6 +5,7 @@ import Link from 'next/link';
 import OfferCard from '../OfferCard/OfferCard';
 import { useRegion } from '@/context/RegionContext';
 import { offerMatchesRegion, REGION_LABELS } from '@/lib/regions';
+import { isOfferExpired } from '@/lib/utils';
 import styles from './OfferGrid.module.css';
 
 interface Offer {
@@ -20,6 +21,9 @@ interface Offer {
   specialCategory?: string | null;
   regions?: string | null;
   expiresAt?: Date | string | null;
+  createdAt?: Date | string | null;
+  isTrending?: boolean;
+  isFeatured?: boolean;
 }
 
 interface OfferGridProps {
@@ -28,6 +32,19 @@ interface OfferGridProps {
   subtitle?: string;
   initialCount?: number;
   variant?: 'default' | 'compact';
+  showFilters?: boolean;
+  filterContext?: 'standard' | 'special' | 'all';
+}
+
+type SortByOption = 'newest' | 'popular' | 'ending_soon';
+
+function formatCategoryLabel(slug: string): string {
+  if (!slug) return 'Other';
+  if (slug.toLowerCase() === 'vpns') return 'VPNs';
+  return slug
+    .split('-')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
 }
 
 const BRAND_COLORS: Record<string, string> = {
@@ -65,12 +82,28 @@ export default function OfferGrid({
   subtitle,
   initialCount,
   variant = 'default',
+  showFilters = false,
+  filterContext = 'all',
 }: OfferGridProps) {
   const { selectedRegion, setSelectedRegion } = useRegion();
   const regionLabel = REGION_LABELS[selectedRegion] || selectedRegion;
   const isRegional = selectedRegion && selectedRegion !== 'Global';
 
-  const offers = useMemo(
+  // Sidebar filter states (only active when showFilters is true)
+  const [selectedStandardCats, setSelectedStandardCats] = useState<string[]>([]);
+  const [selectedSpecialCats, setSelectedSpecialCats] = useState<string[]>([]);
+  const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
+  const [sortBy, setSortBy] = useState<SortByOption>('newest');
+  const [brandSearch, setBrandSearch] = useState('');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [openSections, setOpenSections] = useState({
+    special: true,
+    standard: true,
+    brands: true,
+    sort: true,
+  });
+
+  const regionOffers = useMemo(
     () =>
       rawOffers.filter((offer) =>
         offerMatchesRegion(offer.regions, selectedRegion)
@@ -78,12 +111,151 @@ export default function OfferGrid({
     [rawOffers, selectedRegion]
   );
 
+  // Build dynamic filter facets with counts from region-matched offers
+  const standardCategoryOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const o of regionOffers) {
+      if (!o.category) continue;
+      counts.set(o.category, (counts.get(o.category) || 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .map(([slug, count]) => ({ slug, label: formatCategoryLabel(slug), count }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [regionOffers]);
+
+  const specialCategoryOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const o of regionOffers) {
+      const sc = o.specialCategory || 'General Freebies';
+      counts.set(sc, (counts.get(sc) || 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [regionOffers]);
+
+  const brandOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const o of regionOffers) {
+      if (!o.brand) continue;
+      const b = o.brand.trim();
+      if (!b) continue;
+      counts.set(b, (counts.get(b) || 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [regionOffers]);
+
+  const filteredBrandsForSearch = useMemo(() => {
+    const q = brandSearch.trim().toLowerCase();
+    if (!q) return brandOptions;
+    return brandOptions.filter((b) => b.name.toLowerCase().includes(q));
+  }, [brandOptions, brandSearch]);
+
+  const offers = useMemo(() => {
+    if (!showFilters) return regionOffers;
+
+    const filtered = regionOffers.filter((offer) => {
+      if (
+        selectedStandardCats.length > 0 &&
+        !selectedStandardCats.includes(offer.category)
+      ) {
+        return false;
+      }
+      if (
+        selectedSpecialCats.length > 0 &&
+        !selectedSpecialCats.includes(offer.specialCategory || 'General Freebies')
+      ) {
+        return false;
+      }
+      if (
+        selectedBrands.length > 0 &&
+        !selectedBrands.includes(offer.brand.trim())
+      ) {
+        return false;
+      }
+      return true;
+    });
+
+    // Always keep active offers before expired offers
+    const active: Offer[] = [];
+    const expired: Offer[] = [];
+    for (const o of filtered) {
+      if (isOfferExpired(o.expiresAt)) expired.push(o);
+      else active.push(o);
+    }
+
+    const sortGroup = (list: Offer[]) => {
+      const copy = [...list];
+      if (sortBy === 'popular') {
+        copy.sort((a, b) => {
+          const scoreA = (a.isTrending ? 2 : 0) + (a.isFeatured ? 1 : 0);
+          const scoreB = (b.isTrending ? 2 : 0) + (b.isFeatured ? 1 : 0);
+          if (scoreB !== scoreA) return scoreB - scoreA;
+          const timeA = a.createdAt ? new Date(a.createdAt).getTime() : a.id;
+          const timeB = b.createdAt ? new Date(b.createdAt).getTime() : b.id;
+          return timeB - timeA;
+        });
+      } else if (sortBy === 'ending_soon') {
+        copy.sort((a, b) => {
+          const expA = a.expiresAt ? new Date(a.expiresAt).getTime() : Number.MAX_SAFE_INTEGER;
+          const expB = b.expiresAt ? new Date(b.expiresAt).getTime() : Number.MAX_SAFE_INTEGER;
+          if (expA !== expB) return expA - expB;
+          const timeA = a.createdAt ? new Date(a.createdAt).getTime() : a.id;
+          const timeB = b.createdAt ? new Date(b.createdAt).getTime() : b.id;
+          return timeB - timeA;
+        });
+      } else {
+        // 'newest'
+        copy.sort((a, b) => {
+          const timeA = a.createdAt ? new Date(a.createdAt).getTime() : a.id;
+          const timeB = b.createdAt ? new Date(b.createdAt).getTime() : b.id;
+          return timeB - timeA;
+        });
+      }
+      return copy;
+    };
+
+    return [...sortGroup(active), ...sortGroup(expired)];
+  }, [
+    showFilters,
+    regionOffers,
+    selectedStandardCats,
+    selectedSpecialCats,
+    selectedBrands,
+    sortBy,
+  ]);
+
+  const toggleItem = (
+    value: string,
+    setter: React.Dispatch<React.SetStateAction<string[]>>
+  ) => {
+    setter((prev) =>
+      prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]
+    );
+  };
+
+  const hasActiveFilters =
+    selectedStandardCats.length > 0 ||
+    selectedSpecialCats.length > 0 ||
+    selectedBrands.length > 0 ||
+    sortBy !== 'newest';
+
+  const clearAllFilters = () => {
+    setSelectedStandardCats([]);
+    setSelectedSpecialCats([]);
+    setSelectedBrands([]);
+    setSortBy('newest');
+    setBrandSearch('');
+  };
+
   const defaultCount = initialCount ?? (variant === 'compact' ? 12 : 12);
   const [visibleCount, setVisibleCount] = useState(defaultCount);
 
   useEffect(() => {
     setVisibleCount(defaultCount);
-  }, [selectedRegion, defaultCount]);
+  }, [selectedRegion, defaultCount, selectedStandardCats, selectedSpecialCats, selectedBrands, sortBy]);
 
   const visibleOffers = offers.slice(0, visibleCount);
   const hasMore = visibleCount < offers.length;
@@ -92,7 +264,7 @@ export default function OfferGrid({
     setVisibleCount((prev) => Math.min(prev + 8, offers.length));
   };
 
-  if (!offers.length) {
+  if (!regionOffers.length) {
     return (
       <section className={styles.gridSection}>
         <div className="container">
@@ -216,6 +388,312 @@ export default function OfferGrid({
               </button>
             </div>
           )}
+        </div>
+      </section>
+    );
+  }
+
+  const showSpecialFilter =
+    (filterContext === 'standard' || filterContext === 'all') &&
+    specialCategoryOptions.length > 1;
+  const showStandardFilter =
+    (filterContext === 'special' || filterContext === 'all') &&
+    standardCategoryOptions.length > 1;
+  const showBrandFilter = brandOptions.length > 1;
+
+  const activeFilterCount =
+    selectedStandardCats.length +
+    selectedSpecialCats.length +
+    selectedBrands.length +
+    (sortBy !== 'newest' ? 1 : 0);
+
+  if (showFilters) {
+    return (
+      <section className={styles.gridSection}>
+        <div className="container">
+          <div className={styles.filterHeaderRow}>
+            <div>
+              <h2 className={styles.gridTitle}>{title}</h2>
+              {subtitle && <p className={styles.gridSubtitle}>{subtitle}</p>}
+            </div>
+            <button
+              type="button"
+              className={styles.mobileFilterToggle}
+              onClick={() => setMobileFiltersOpen((prev) => !prev)}
+            >
+              <span>{mobileFiltersOpen ? 'Hide Filters' : 'Filters & Sort'}</span>
+              {activeFilterCount > 0 && <span>({activeFilterCount})</span>}
+            </button>
+          </div>
+
+          <div className={styles.filterLayout}>
+            {/* Left Filter Sidebar */}
+            <aside
+              className={`${styles.filterSidebar} ${
+                mobileFiltersOpen ? styles.filterSidebarOpen : ''
+              }`}
+              aria-label="Filter freebies"
+            >
+              {/* Offer Type (Special Categories — shown on Standard Category & All pages) */}
+              {showSpecialFilter && (
+                <div className={styles.filterGroup}>
+                  <button
+                    type="button"
+                    className={styles.filterGroupHeader}
+                    onClick={() =>
+                      setOpenSections((prev) => ({ ...prev, special: !prev.special }))
+                    }
+                  >
+                    <span>Offer type</span>
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className={`${styles.filterChevron} ${
+                        !openSections.special ? styles.filterChevronClosed : ''
+                      }`}
+                    >
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  </button>
+                  {openSections.special && (
+                    <div className={styles.filterCheckboxList}>
+                      {specialCategoryOptions.map((opt) => (
+                        <label key={opt.name} className={styles.filterCheckboxLabel}>
+                          <input
+                            type="checkbox"
+                            className={styles.filterCheckbox}
+                            checked={selectedSpecialCats.includes(opt.name)}
+                            onChange={() =>
+                              toggleItem(opt.name, setSelectedSpecialCats)
+                            }
+                          />
+                          <span>
+                            {opt.name}
+                            <span className={styles.filterCount}> ({opt.count})</span>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Category (Standard Categories — shown on Special Category & All pages) */}
+              {showStandardFilter && (
+                <div className={styles.filterGroup}>
+                  <button
+                    type="button"
+                    className={styles.filterGroupHeader}
+                    onClick={() =>
+                      setOpenSections((prev) => ({ ...prev, standard: !prev.standard }))
+                    }
+                  >
+                    <span>Category</span>
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className={`${styles.filterChevron} ${
+                        !openSections.standard ? styles.filterChevronClosed : ''
+                      }`}
+                    >
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  </button>
+                  {openSections.standard && (
+                    <div className={styles.filterCheckboxList}>
+                      {standardCategoryOptions.map((opt) => (
+                        <label key={opt.slug} className={styles.filterCheckboxLabel}>
+                          <input
+                            type="checkbox"
+                            className={styles.filterCheckbox}
+                            checked={selectedStandardCats.includes(opt.slug)}
+                            onChange={() =>
+                              toggleItem(opt.slug, setSelectedStandardCats)
+                            }
+                          />
+                          <span>
+                            {opt.label}
+                            <span className={styles.filterCount}> ({opt.count})</span>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Brands */}
+              {showBrandFilter && (
+                <div className={styles.filterGroup}>
+                  <button
+                    type="button"
+                    className={styles.filterGroupHeader}
+                    onClick={() =>
+                      setOpenSections((prev) => ({ ...prev, brands: !prev.brands }))
+                    }
+                  >
+                    <span>Brands</span>
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className={`${styles.filterChevron} ${
+                        !openSections.brands ? styles.filterChevronClosed : ''
+                      }`}
+                    >
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  </button>
+                  {openSections.brands && (
+                    <>
+                      {brandOptions.length > 8 && (
+                        <input
+                          type="text"
+                          value={brandSearch}
+                          onChange={(e) => setBrandSearch(e.target.value)}
+                          placeholder="Search brands..."
+                          className={styles.filterBrandSearch}
+                        />
+                      )}
+                      <div
+                        className={`${styles.filterCheckboxList} ${styles.filterCheckboxScroll}`}
+                      >
+                        {filteredBrandsForSearch.map((b) => (
+                          <label key={b.name} className={styles.filterCheckboxLabel}>
+                            <input
+                              type="checkbox"
+                              className={styles.filterCheckbox}
+                              checked={selectedBrands.includes(b.name)}
+                              onChange={() => toggleItem(b.name, setSelectedBrands)}
+                            />
+                            <span>
+                              {b.name}
+                              <span className={styles.filterCount}> ({b.count})</span>
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* Sort by */}
+              <div className={styles.filterGroup}>
+                <button
+                  type="button"
+                  className={styles.filterGroupHeader}
+                  onClick={() =>
+                    setOpenSections((prev) => ({ ...prev, sort: !prev.sort }))
+                  }
+                >
+                  <span>Sort by</span>
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className={`${styles.filterChevron} ${
+                      !openSections.sort ? styles.filterChevronClosed : ''
+                    }`}
+                  >
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                </button>
+                {openSections.sort && (
+                  <div className={styles.filterCheckboxList}>
+                    {(
+                      [
+                        { id: 'newest', label: 'Newest' },
+                        { id: 'popular', label: 'Most popular' },
+                        { id: 'ending_soon', label: 'Ending Soon' },
+                      ] as const
+                    ).map((opt) => (
+                      <label key={opt.id} className={styles.filterCheckboxLabel}>
+                        <input
+                          type="checkbox"
+                          className={styles.filterCheckbox}
+                          checked={sortBy === opt.id}
+                          onChange={() => setSortBy(opt.id)}
+                        />
+                        <span>{opt.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearAllFilters}
+                  className={styles.clearFiltersBtn}
+                >
+                  Clear all filters
+                </button>
+              )}
+            </aside>
+
+            {/* Right Freebies Grid */}
+            <div>
+              {visibleOffers.length === 0 ? (
+                <div className={styles.filterEmptyState}>
+                  <p style={{ marginBottom: '12px', fontWeight: 600 }}>
+                    No freebies match your selected filters.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={clearAllFilters}
+                    className={styles.clearFiltersBtn}
+                    style={{ width: 'auto', padding: '8px 20px' }}
+                  >
+                    Reset Filters
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className={styles.gridWithSidebar}>
+                    {visibleOffers.map((offer) => (
+                      <OfferCard key={offer.id} {...offer} />
+                    ))}
+                  </div>
+
+                  {hasMore && (
+                    <div className={styles.discoverMore}>
+                      <button
+                        className={styles.discoverBtn}
+                        onClick={loadMore}
+                        id="discover-more-btn"
+                      >
+                        Discover More <span className={styles.discoverArrow}>→</span>
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
         </div>
       </section>
     );

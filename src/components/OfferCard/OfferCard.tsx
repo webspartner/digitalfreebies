@@ -105,15 +105,7 @@ export default function OfferCard({
         <span className={styles.cardBrand}>{specialCategory || 'General Freebies'}</span>
         <h3 className={styles.cardTitle}>{title}</h3>
         <p className={styles.cardDescription}>{shortDescription}</p>
-        <span className={`${styles.cardButton} ${expired ? styles.cardButtonExpired : ''}`}>
-          {expired ? (
-            'Expired'
-          ) : (
-            <>
-              Check More <span className={styles.cardButtonArrow}>→</span>
-            </>
-          )}
-        </span>
+        <span className={styles.cardButton} aria-hidden="true">&nbsp;</span>
       </div>
     </Link>
   );
