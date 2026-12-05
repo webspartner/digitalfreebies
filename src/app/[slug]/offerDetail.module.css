@@ -18,17 +18,10 @@
   box-sizing: border-box;
 }
 
-/* Main content column (Post + Featured Freebies below post) */
-.mainColumn {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6, 24px);
-  min-width: 0;
-  width: 100%;
-}
-
 /* Main content */
 .mainContent {
+  grid-column: 1;
+  grid-row: 1;
   background: var(--color-white, #ffffff);
   border-radius: 5px;
   padding: var(--space-8, 32px);
@@ -298,10 +291,20 @@
 
 /* ---- Sidebar ---- */
 .sidebar {
+  grid-column: 2;
+  grid-row: 1;
   display: flex;
   flex-direction: column;
   gap: var(--space-6, 24px);
   width: 100%;
+}
+
+/* Featured Freebies: full width below post & sidebar on desktop, first below post on mobile */
+.featuredFullWidth {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  width: 100%;
+  min-width: 0;
 }
 
 .sidebarSection {
@@ -394,6 +397,13 @@
     gap: var(--space-6, 24px);
   }
 
+  .mainContent,
+  .featuredFullWidth,
+  .sidebar {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
   .sidebar {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -470,10 +480,6 @@
 
   .sidebarSection {
     border-radius: 12px;
-  }
-
-  .mainColumn {
-    gap: 16px;
   }
 }
 

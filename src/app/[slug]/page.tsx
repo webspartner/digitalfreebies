@@ -153,9 +153,8 @@ export default async function OfferDetailPage({ params }: PageProps) {
 
       <main className={styles.detailPage}>
         <div className={styles.container}>
-          {/* Left content column (Post + Featured Freebies below post) */}
-          <div className={styles.mainColumn}>
-            <article className={styles.mainContent}>
+          {/* Main post content */}
+          <article className={styles.mainContent}>
             {/* Offer Hero Image with overlapping bottom-left Brand Logo Circle */}
             {offer.imageUrl && (
               <div className={styles.heroBannerContainer}>
@@ -318,11 +317,10 @@ export default async function OfferDetailPage({ params }: PageProps) {
                 </span>
               )}
             </div>
-            </article>
+          </article>
 
-            {/* Featured Freebies: below post on desktop (not in sidebar), first below post on mobile */}
-            <PostFeaturedFreebies offers={postFeaturedOffers} />
-          </div>
+          {/* Featured Freebies: full-width below post & sidebar on desktop, first below post on mobile */}
+          <PostFeaturedFreebies offers={postFeaturedOffers} />
 
           {/* Right sidebar */}
           <OfferDetailSidebar

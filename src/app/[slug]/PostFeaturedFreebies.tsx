@@ -38,7 +38,7 @@ export default function PostFeaturedFreebies({
 
   return (
     <section
-      className={styles.sidebarSection}
+      className={`${styles.sidebarSection} ${styles.featuredFullWidth}`}
       aria-labelledby="post-featured-freebies-heading"
     >
       <div className={styles.sidebarHeader}>
