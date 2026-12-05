@@ -659,7 +659,7 @@
   align-items: center;
   gap: var(--space-2);
   padding: 7px 14px;
-  font-size: 14.3px;
+  font-size: 13px;
   font-weight: 500;
   color: #000000;
   white-space: nowrap;
@@ -784,7 +784,7 @@
   display: flex;
   align-items: center;
   padding: 10px 14px;
-  font-size: 15.4px;
+  font-size: 14px;
   font-weight: 600;
   color: #000000;
   text-decoration: none;
@@ -892,7 +892,7 @@
 
   .categoryLink {
     padding: 8px 12px;
-    font-size: 13.2px;
+    font-size: var(--font-size-xs);
     color: #000000;
   }
 }
