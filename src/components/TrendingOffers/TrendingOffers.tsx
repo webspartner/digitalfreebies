@@ -23,6 +23,7 @@ interface TrendingOffer {
 
 interface TrendingOffersProps {
   offers: TrendingOffer[];
+  fallbackOffers?: TrendingOffer[];
 }
 
 const BRAND_COLORS: Record<string, string> = {
@@ -54,15 +55,25 @@ const BRAND_COLORS: Record<string, string> = {
   'Figma': 'linear-gradient(135deg, #F24E1E 0%, #A259FF 50%, #1ABCFE 100%)',
 };
 
-export default function TrendingOffers({ offers: rawOffers }: TrendingOffersProps) {
+export default function TrendingOffers({
+  offers: rawOffers,
+  fallbackOffers = [],
+}: TrendingOffersProps) {
   const { selectedRegion } = useRegion();
-  const offers = useMemo(
-    () =>
-      (rawOffers || []).filter((offer) =>
-        offerMatchesRegion(offer.regions, selectedRegion)
-      ),
-    [rawOffers, selectedRegion]
-  );
+  const offers = useMemo(() => {
+    const primary = (rawOffers || []).filter((offer) =>
+      offerMatchesRegion(offer.regions, selectedRegion)
+    );
+    if (primary.length >= 12 || fallbackOffers.length === 0) {
+      return primary.slice(0, 12);
+    }
+    const seen = new Set(primary.map((o) => o.id));
+    const extras = fallbackOffers.filter(
+      (offer) =>
+        !seen.has(offer.id) && offerMatchesRegion(offer.regions, selectedRegion)
+    );
+    return [...primary, ...extras].slice(0, 12);
+  }, [rawOffers, fallbackOffers, selectedRegion]);
 
   if (!offers || offers.length === 0) return null;
 
@@ -95,12 +106,17 @@ export default function TrendingOffers({ offers: rawOffers }: TrendingOffersProp
         </div>
 
         <div className={styles.trendingGrid}>
-          {offers.slice(0, 12).map((offer) => {
+          {offers.slice(0, 12).map((offer, idx) => {
             const bgGradient =
               BRAND_COLORS[offer.brand] || 'linear-gradient(135deg, #667eea, #764ba2)';
 
             return (
-              <Link key={offer.id} href={`/${offer.slug}`} prefetch={false} className={styles.card}>
+              <Link
+                key={offer.id}
+                href={`/${offer.slug}`}
+                prefetch={false}
+                className={`${styles.card} ${idx >= 9 ? styles.cardDesktopOnly : ''}`}
+              >
                 {/* Image area with uploaded image or brand gradient + logo */}
                 <div className={styles.cardImageWrapper}>
                   <div

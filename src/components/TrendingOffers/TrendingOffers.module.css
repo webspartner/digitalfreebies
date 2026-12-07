@@ -206,6 +206,10 @@
     gap: var(--space-4);
   }
 
+  .cardDesktopOnly {
+    display: none;
+  }
+
   .trendingTitle {
     font-size: 1.2rem;
   }
