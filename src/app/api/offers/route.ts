@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { verifyToken } from '@/lib/auth';
 import { createSlug } from '@/lib/utils';
-import { normalizeRegionsForSave, offerMatchesRegion } from '@/lib/regions';
+import { isValidRegion, normalizeRegionsForSave, offerMatchesRegion } from '@/lib/regions';
 import { getPrimaryOfferUrl, sanitizeCountryUrlsForRegions } from '@/lib/countryUrls';
 
 // GET /api/offers - List offers with filters
@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
         ? [{ trendingOrder: 'asc' as const }, { updatedAt: 'desc' as const }]
         : [{ sortOrder: 'asc' as const }, { createdAt: 'desc' as const }];
 
-    if (region && region !== 'Global') {
+    if (region && isValidRegion(region)) {
       const allMatching = await prisma.offer.findMany({
         where,
         include: {

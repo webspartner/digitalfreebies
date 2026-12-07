@@ -1,4 +1,10 @@
-import { SPECIFIC_REGIONS, SpecificRegion, isOfferGlobal, parseOfferRegions } from './regions';
+import {
+  RegionOption,
+  SPECIFIC_REGIONS,
+  SpecificRegion,
+  isOfferGlobal,
+  parseOfferRegions,
+} from './regions';
 
 export interface CountryUrlField {
   code: string;
@@ -129,7 +135,11 @@ const COUNTRY_TO_REGION: Record<string, SpecificRegion> = {
   MD: 'Europe',
   CY: 'Europe',
   MT: 'Europe',
-  TR: 'Europe',
+  LI: 'Europe',
+  MC: 'Europe',
+  SM: 'Europe',
+  AD: 'Europe',
+  BY: 'Europe',
 
   // Pacific Asia & Middle East
   JP: 'Pacific Asia',
@@ -143,6 +153,7 @@ const COUNTRY_TO_REGION: Record<string, SpecificRegion> = {
   AF: 'Pacific Asia',
   AE: 'Pacific Asia',
   SA: 'Pacific Asia',
+  TR: 'Pacific Asia',
   CN: 'Pacific Asia',
   TW: 'Pacific Asia',
   HK: 'Pacific Asia',
@@ -170,7 +181,22 @@ const COUNTRY_TO_REGION: Record<string, SpecificRegion> = {
   JO: 'Pacific Asia',
   IQ: 'Pacific Asia',
   LB: 'Pacific Asia',
+  IL: 'Pacific Asia',
+  AM: 'Pacific Asia',
+  AZ: 'Pacific Asia',
+  GE: 'Pacific Asia',
 };
+
+/**
+ * Maps a 2-letter ISO country code (from visitor IP GeoIP) to the matching site RegionOption.
+ * Falls back to 'Global' if the country is unknown or outside the 5 defined regions.
+ */
+export function getRegionForCountryCode(countryCode?: string | null): RegionOption {
+  if (!countryCode) return 'Global';
+  const normalized = countryCode.trim().toUpperCase();
+  const code = normalized === 'UK' ? 'GB' : normalized;
+  return COUNTRY_TO_REGION[code] || 'Global';
+}
 
 function isValidHttpUrl(value: string): boolean {
   try {

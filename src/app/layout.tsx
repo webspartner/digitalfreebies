@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Montserrat } from "next/font/google";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import "./globals.css";
 import { ForumAuthProvider } from "@/context/ForumAuthContext";
 import { RegionProvider } from "@/context/RegionContext";
@@ -8,6 +8,8 @@ import { DialogProvider } from "@/components/ConfirmDialog/ConfirmDialog";
 import GoogleAnalyticsTag from "@/components/GoogleAnalyticsTag/GoogleAnalyticsTag";
 import { getTechnicalSettings } from "@/lib/technicalSettings";
 import { REGION_COOKIE_NAME, isValidRegion } from "@/lib/regions";
+import { getVisitorCountryCodeFromHeaders } from "@/lib/geoip";
+import { getRegionForCountryCode } from "@/lib/countryUrls";
 
 const montserrat = Montserrat({
   subsets: ["latin"],
@@ -63,7 +65,17 @@ export default async function RootLayout({
   const cookieStore = await cookies();
   const rawRegion = cookieStore.get(REGION_COOKIE_NAME)?.value;
   const decodedRegion = rawRegion ? decodeURIComponent(rawRegion) : undefined;
-  const initialRegion = isValidRegion(decodedRegion) ? decodedRegion : "Global";
+
+  let initialRegion: string;
+  if (isValidRegion(decodedRegion)) {
+    // Respect the visitor's manually chosen region
+    initialRegion = decodedRegion;
+  } else {
+    // First visit: automatically assign the visitor's region from their IP address
+    const headersList = await headers();
+    const visitorCountry = getVisitorCountryCodeFromHeaders(headersList);
+    initialRegion = getRegionForCountryCode(visitorCountry);
+  }
 
   return (
     <html lang="en" data-scroll-behavior="smooth" className={montserrat.variable}>

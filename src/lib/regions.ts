@@ -81,13 +81,18 @@ export function isOfferGlobal(raw?: string | string[] | null): boolean {
 
 /**
  * Checks whether an offer matches the currently selected region.
+ * Strict Global: when 'Global' is selected, only offers available in ALL specific regions match.
+ * When a specific region (e.g. 'North America') is selected, offers including that region (including Global offers) match.
  */
 export function offerMatchesRegion(
   offerRegions: string | string[] | null | undefined,
   selectedRegion: string | null | undefined
 ): boolean {
-  if (!selectedRegion || selectedRegion === 'Global' || !isValidRegion(selectedRegion)) {
+  if (!selectedRegion || !isValidRegion(selectedRegion)) {
     return true;
+  }
+  if (selectedRegion === 'Global') {
+    return isOfferGlobal(offerRegions);
   }
   const parsed = parseOfferRegions(offerRegions);
   return parsed.includes(selectedRegion);
