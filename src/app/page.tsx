@@ -90,8 +90,8 @@ export default async function HomePage() {
       )}
 
       {/* Trending Offers Section */}
-      {(trendingOffers.length > 0 || allOffers.length > 0) && (
-        <TrendingOffers offers={trendingOffers} fallbackOffers={allOffers} />
+      {trendingOffers.length > 0 && (
+        <TrendingOffers offers={trendingOffers} />
       )}
 
       {/* Community Forum Callout (above Newsletter) */}

@@ -23,7 +23,6 @@ interface TrendingOffer {
 
 interface TrendingOffersProps {
   offers: TrendingOffer[];
-  fallbackOffers?: TrendingOffer[];
 }
 
 const BRAND_COLORS: Record<string, string> = {
@@ -57,23 +56,15 @@ const BRAND_COLORS: Record<string, string> = {
 
 export default function TrendingOffers({
   offers: rawOffers,
-  fallbackOffers = [],
 }: TrendingOffersProps) {
   const { selectedRegion } = useRegion();
-  const offers = useMemo(() => {
-    const primary = (rawOffers || []).filter((offer) =>
-      offerMatchesRegion(offer.regions, selectedRegion)
-    );
-    if (primary.length >= 12 || fallbackOffers.length === 0) {
-      return primary.slice(0, 12);
-    }
-    const seen = new Set(primary.map((o) => o.id));
-    const extras = fallbackOffers.filter(
-      (offer) =>
-        !seen.has(offer.id) && offerMatchesRegion(offer.regions, selectedRegion)
-    );
-    return [...primary, ...extras].slice(0, 12);
-  }, [rawOffers, fallbackOffers, selectedRegion]);
+  const offers = useMemo(
+    () =>
+      (rawOffers || []).filter((offer) =>
+        offerMatchesRegion(offer.regions, selectedRegion)
+      ),
+    [rawOffers, selectedRegion]
+  );
 
   if (!offers || offers.length === 0) return null;
 
