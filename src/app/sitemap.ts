@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 import prisma from '@/lib/prisma';
 import { getPopularBrands } from '@/lib/brands';
+import { getCategoryHref } from '@/lib/categoryUrls';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,12 +46,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
     },
     {
-      url: `${BASE_URL}/search`,
-      lastModified: new Date(),
-      changeFrequency: 'daily',
-      priority: 0.7,
-    },
-    {
       url: `${BASE_URL}/sitemap`,
       lastModified: new Date(),
       changeFrequency: 'daily',
@@ -83,7 +78,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   const categoryRoutes: MetadataRoute.Sitemap = categories.map((cat) => ({
-    url: `${BASE_URL}/category/${cat.slug}`,
+    url: `${BASE_URL}${getCategoryHref(cat.slug)}`,
     lastModified: cat.updatedAt,
     changeFrequency: 'daily',
     priority: 0.8,

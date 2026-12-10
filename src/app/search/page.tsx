@@ -17,6 +17,8 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
   return {
     title: q ? `Search: "${q}" — DigitalFreebies.io` : 'Search — DigitalFreebies.io',
     description: `Search results for free digital offers${q ? ` matching "${q}"` : ''}.`,
+    alternates: { canonical: '/search' },
+    robots: { index: false, follow: true },
   };
 }
 

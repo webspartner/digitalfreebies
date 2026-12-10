@@ -8,10 +8,12 @@ export const metadata: Metadata = {
   title: 'Privacy Policy — DigitalFreebies.io',
   description:
     'Learn how DigitalFreebies.io collects, uses, and safeguards your data, including community forum contributions, Google Analytics, Facebook Pixel, and Microsoft Clarity.',
+  alternates: { canonical: '/privacy-policy' },
   openGraph: {
     title: 'Privacy Policy — DigitalFreebies.io',
     description:
       'Our commitment to your privacy. Explains our data collection, community forum information, analytics tracking, and user privacy rights.',
+    url: '/privacy-policy',
   },
 };
 

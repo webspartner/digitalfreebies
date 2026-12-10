@@ -32,13 +32,20 @@ export async function generateMetadata(): Promise<Metadata> {
   const ogTitle = settings.seo.ogTitle || title;
   const ogDescription = settings.seo.ogDescription || description;
 
+  let metadataBase = new URL("https://digitalfreebies.io");
+  if (settings.seo.canonicalUrl) {
+    try {
+      metadataBase = new URL(settings.seo.canonicalUrl);
+    } catch {
+      // keep default metadataBase
+    }
+  }
+
   return {
+    metadataBase,
     title,
     description,
     keywords,
-    alternates: settings.seo.canonicalUrl
-      ? { canonical: settings.seo.canonicalUrl }
-      : undefined,
     robots: settings.seo.robotsMeta || "index, follow",
     verification: settings.google.siteVerification
       ? { google: settings.google.siteVerification }

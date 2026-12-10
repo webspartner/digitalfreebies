@@ -8,10 +8,12 @@ export const metadata: Metadata = {
   title: 'Terms of Service — DigitalFreebies.io',
   description:
     'Read the Terms of Service for DigitalFreebies.io. Learn about our content policies, affiliate disclosures, community forum rules, and our commitment to fix any mistakes immediately.',
+  alternates: { canonical: '/terms-of-service' },
   openGraph: {
     title: 'Terms of Service — DigitalFreebies.io',
     description:
       'DigitalFreebies.io Terms of Service. Covers freebie terms disclosure, affiliate commission notices, liability disclaimers, and our immediate correction policy.',
+    url: '/terms-of-service',
   },
 };
 

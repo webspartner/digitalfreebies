@@ -3,6 +3,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import prisma from '@/lib/prisma';
 import { createSlug } from '@/lib/utils';
+import { RESERVED_ROOT_SLUGS } from '@/lib/categoryUrls';
 import { normalizeRegionsForSave } from '@/lib/regions';
 import {
   getPrimaryOfferUrl,
@@ -179,13 +180,16 @@ async function resolveAndSaveImage(
 }
 
 async function generateUniqueSlug(baseTitle: string, requestedSlug?: string): Promise<string> {
-  const base = createSlug(requestedSlug || baseTitle) || `freebie-${Date.now()}`;
+  const rawBase = createSlug(requestedSlug || baseTitle) || `freebie-${Date.now()}`;
+  const base = RESERVED_ROOT_SLUGS.has(rawBase) ? `${rawBase}-offer` : rawBase;
   let candidate = base;
   let counter = 2;
 
   while (true) {
-    const existing = await prisma.offer.findUnique({ where: { slug: candidate } });
-    if (!existing) return candidate;
+    if (!RESERVED_ROOT_SLUGS.has(candidate)) {
+      const existing = await prisma.offer.findUnique({ where: { slug: candidate } });
+      if (!existing) return candidate;
+    }
     candidate = `${base}-${counter}`;
     counter++;
   }

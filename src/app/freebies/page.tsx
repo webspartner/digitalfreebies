@@ -11,10 +11,14 @@ export const metadata: Metadata = {
   title: 'All Freebies, Free Trials & Digital Offers — DigitalFreebies.io',
   description:
     'Browse all verified free digital offers, trials, student deals, and promotions across streaming, VPNs, software, gaming, and education.',
+  alternates: {
+    canonical: '/freebies',
+  },
   openGraph: {
     title: 'All Freebies, Free Trials & Digital Offers — DigitalFreebies.io',
     description:
       'Browse all verified free digital offers, trials, student deals, and promotions across streaming, VPNs, software, gaming, and education.',
+    url: '/freebies',
   },
 };
 

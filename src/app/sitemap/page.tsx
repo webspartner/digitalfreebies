@@ -3,6 +3,7 @@ import Link from 'next/link';
 import Header from '@/components/Header/Header';
 import Footer from '@/components/Footer/Footer';
 import prisma from '@/lib/prisma';
+import { getCategoryHref } from '@/lib/categoryUrls';
 import styles from './sitemap.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
   title: 'Sitemap — DigitalFreebies.io',
   description:
     'Complete directory of all digital freebies, categories, special collections, community forum deals, and pages on DigitalFreebies.io.',
+  alternates: { canonical: '/sitemap' },
 };
 
 const MAIN_PAGES = [
@@ -121,15 +123,18 @@ export default async function SitemapPage() {
                 <span className={styles.countBadge}>{standardCategories.length}</span>
               </div>
               <ul className={styles.linkList}>
-                {standardCategories.map((cat) => (
-                  <li key={cat.id} className={styles.linkItem}>
-                    <Link href={`/category/${cat.slug}`} className={styles.sitemapLink}>
-                      <span className={styles.linkArrow}>→</span>
-                      {cat.name}
-                    </Link>
-                    <span className={styles.linkPath}>/category/{cat.slug}</span>
-                  </li>
-                ))}
+                {standardCategories.map((cat) => {
+                  const href = getCategoryHref(cat.slug);
+                  return (
+                    <li key={cat.id} className={styles.linkItem}>
+                      <Link href={href} className={styles.sitemapLink}>
+                        <span className={styles.linkArrow}>→</span>
+                        {cat.name}
+                      </Link>
+                      <span className={styles.linkPath}>{href}</span>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
 
@@ -141,15 +146,18 @@ export default async function SitemapPage() {
                   <span className={styles.countBadge}>{specialCategories.length}</span>
                 </div>
                 <ul className={styles.linkList}>
-                  {specialCategories.map((cat) => (
-                    <li key={cat.id} className={styles.linkItem}>
-                      <Link href={`/category/${cat.slug}`} className={styles.sitemapLink}>
-                        <span className={styles.linkArrow}>→</span>
-                        {cat.name}
-                      </Link>
-                      <span className={styles.linkPath}>/category/{cat.slug}</span>
-                    </li>
-                  ))}
+                  {specialCategories.map((cat) => {
+                    const href = getCategoryHref(cat.slug);
+                    return (
+                      <li key={cat.id} className={styles.linkItem}>
+                        <Link href={href} className={styles.sitemapLink}>
+                          <span className={styles.linkArrow}>→</span>
+                          {cat.name}
+                        </Link>
+                        <span className={styles.linkPath}>{href}</span>
+                      </li>
+                    );
+                  })}
                 </ul>
               </section>
             )}

@@ -63,13 +63,18 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const title = `${brandName} Freebies, Trials & Deals — DigitalFreebies.io`;
   const description = `Discover all verified ${brandName} freebies, free trials, and digital promotions. Updated daily on DigitalFreebies.io.`;
+  const canonicalPath = `/brand/${slug}`;
 
   return {
     title,
     description,
+    alternates: {
+      canonical: canonicalPath,
+    },
     openGraph: {
       title,
       description,
+      url: canonicalPath,
     },
   };
 }

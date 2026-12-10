@@ -8,6 +8,7 @@ import Header from '@/components/Header/Header';
 import Footer from '@/components/Footer/Footer';
 import prisma from '@/lib/prisma';
 import { slugifyBrand } from '@/lib/brands';
+import { getCategoryHref, getSpecialCategoryHref } from '@/lib/categoryUrls';
 import { isOfferExpired, getNotExpiredWhere } from '@/lib/utils';
 import { rankPostFeaturedOffers } from '@/lib/featuredMatching';
 import { getVisitorCountryCodeFromHeaders } from '@/lib/geoip';
@@ -35,14 +36,19 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const metaTitle = offer.metaTitle || `${offer.title} — DigitalFreebies.io`;
   const metaDescription = offer.metaDescription || offer.shortDescription;
+  const canonicalPath = `/${offer.slug}`;
 
   return {
     title: metaTitle,
     description: metaDescription,
+    alternates: {
+      canonical: canonicalPath,
+    },
     openGraph: {
       title: offer.metaTitle || offer.title,
       description: metaDescription,
       type: 'article',
+      url: canonicalPath,
     },
   };
 }
@@ -245,13 +251,13 @@ export default async function OfferDetailPage({ params }: PageProps) {
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '16px' }}>
               {offer.specialCategory && (
                 <Link
-                  href={`/category/${offer.specialCategory.toLowerCase().replace(/\s+/g, '-')}`}
+                  href={getSpecialCategoryHref(offer.specialCategory)}
                   className={styles.categoryBadge}
                 >
                   {offer.specialCategory}
                 </Link>
               )}
-              <Link href={`/category/${offer.category}`} className={styles.categoryBadge} style={{ opacity: 0.85 }}>
+              <Link href={getCategoryHref(offer.category)} className={styles.categoryBadge} style={{ opacity: 0.85 }}>
                 {categoryDisplayName}
               </Link>
               {offer.brand && (

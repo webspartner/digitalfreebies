@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { verifyToken } from '@/lib/auth';
 import { createSlug } from '@/lib/utils';
+import { RESERVED_ROOT_SLUGS } from '@/lib/categoryUrls';
 import { isValidRegion, normalizeRegionsForSave, offerMatchesRegion } from '@/lib/regions';
 import { getPrimaryOfferUrl, sanitizeCountryUrlsForRegions } from '@/lib/countryUrls';
 
@@ -136,7 +137,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const slug = createSlug(title);
+    const rawSlug = createSlug(title);
+    const slug = RESERVED_ROOT_SLUGS.has(rawSlug) ? `${rawSlug}-offer` : rawSlug;
     const parsedTrendingOrder =
       trendingOrder !== undefined && !isNaN(Number(trendingOrder))
         ? Math.max(1, Number(trendingOrder))

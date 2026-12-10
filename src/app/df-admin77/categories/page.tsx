@@ -7,6 +7,7 @@ import adminStyles from '../admin.module.css';
 import styles from './categories.module.css';
 import AdminNav from '@/components/AdminNav/AdminNav';
 import { useDialog } from '@/components/ConfirmDialog/ConfirmDialog';
+import { getCategoryHref } from '@/lib/categoryUrls';
 
 interface Category {
   id: number;
@@ -489,7 +490,7 @@ export default function AdminCategoriesPage() {
                         </td>
                         <td style={{ fontWeight: 700, color: 'var(--color-gray-900)' }}>
                           <Link
-                            href={`/category/${cat.slug}`}
+                            href={getCategoryHref(cat.slug)}
                             target="_blank"
                             style={{ color: 'inherit', textDecoration: 'none' }}
                             title="Preview category page"
@@ -506,7 +507,7 @@ export default function AdminCategoriesPage() {
                               borderRadius: '4px',
                             }}
                           >
-                            /category/{cat.slug}
+                            {getCategoryHref(cat.slug)}
                           </code>
                         </td>
                         <td>

@@ -9,10 +9,12 @@ export const metadata: Metadata = {
   title: 'Legal & Takedowns — DigitalFreebies.io',
   description:
     'Independent directory disclosure, trademark & brand asset notice, and copyright or takedown request instructions for DigitalFreebies.io.',
+  alternates: { canonical: '/legal' },
   openGraph: {
     title: 'Legal & Takedowns — DigitalFreebies.io',
     description:
       'Learn about DigitalFreebies.io trademark attribution, non-affiliation policy, and how rights holders can submit copyright or takedown requests.',
+    url: '/legal',
   },
 };
 

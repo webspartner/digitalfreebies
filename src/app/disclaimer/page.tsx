@@ -8,10 +8,12 @@ export const metadata: Metadata = {
   title: 'Disclaimer — DigitalFreebies.io',
   description:
     'Read the official Disclaimer for DigitalFreebies.io. Important notices regarding free trials, third-party promotions, affiliate disclosures, and our immediate correction policy.',
+  alternates: { canonical: '/disclaimer' },
   openGraph: {
     title: 'Disclaimer — DigitalFreebies.io',
     description:
       'Official Disclaimer covering third-party freebie links, auto-renewal notices, affiliate commissions, and our commitment to fix any mistakes immediately.',
+    url: '/disclaimer',
   },
 };
 

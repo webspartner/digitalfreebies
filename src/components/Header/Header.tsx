@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, usePathname } from 'next/navigation';
 import { useRegion } from '@/context/RegionContext';
+import { getCategoryHref, isCategoryRouteActive } from '@/lib/categoryUrls';
 import { ALL_REGIONS, REGION_LABELS, isValidRegion } from '@/lib/regions';
 import styles from './Header.module.css';
 
@@ -623,11 +624,12 @@ export default function Header() {
           {/* Categories links */}
           <div className={styles.categoryList}>
             {categoriesList.map((cat) => {
-              const isCatActive = pathname === `/category/${cat.slug}` || pathname?.startsWith(`/category/${cat.slug}/`);
+              const href = getCategoryHref(cat.slug);
+              const isCatActive = isCategoryRouteActive(pathname, cat.slug);
               return (
                 <Link
                   key={cat.slug}
-                  href={`/category/${cat.slug}`}
+                  href={href}
                   prefetch={false}
                   className={`${styles.categoryLink} ${isCatActive ? styles.categoryLinkActive : ''}`}
                 >
@@ -686,30 +688,36 @@ export default function Header() {
               <div className={styles.drawerDivider} />
               <span className={styles.drawerSectionLabel}>Categories</span>
 
-              {categoriesList.map((cat) => (
-                <Link
-                  key={cat.slug}
-                  href={`/category/${cat.slug}`}
-                  className={`${styles.drawerLink} ${pathname === `/category/${cat.slug}` ? styles.drawerLinkActive : ''}`}
-                  onClick={() => setMenuOpen(false)}
-                >
-                  <span>{cat.name}</span>
-                </Link>
-              ))}
+              {categoriesList.map((cat) => {
+                const href = getCategoryHref(cat.slug);
+                return (
+                  <Link
+                    key={cat.slug}
+                    href={href}
+                    className={`${styles.drawerLink} ${isCategoryRouteActive(pathname, cat.slug) ? styles.drawerLinkActive : ''}`}
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    <span>{cat.name}</span>
+                  </Link>
+                );
+              })}
 
               <div className={styles.drawerDivider} />
               <span className={styles.drawerSectionLabel}>Special Categories</span>
 
-              {specialCategoriesList.map((cat) => (
-                <Link
-                  key={cat.slug}
-                  href={`/category/${cat.slug}`}
-                  className={`${styles.drawerLink} ${pathname === `/category/${cat.slug}` ? styles.drawerLinkActive : ''}`}
-                  onClick={() => setMenuOpen(false)}
-                >
-                  <span>{cat.name}</span>
-                </Link>
-              ))}
+              {specialCategoriesList.map((cat) => {
+                const href = getCategoryHref(cat.slug);
+                return (
+                  <Link
+                    key={cat.slug}
+                    href={href}
+                    className={`${styles.drawerLink} ${isCategoryRouteActive(pathname, cat.slug) ? styles.drawerLinkActive : ''}`}
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    <span>{cat.name}</span>
+                  </Link>
+                );
+              })}
             </div>
           </div>
         </div>

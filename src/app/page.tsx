@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Header from '@/components/Header/Header';
 import FeaturedFreebies from '@/components/FeaturedFreebies/FeaturedFreebies';
 import WeeklyFreebies from '@/components/WeeklyFreebies/WeeklyFreebies';
@@ -13,6 +14,15 @@ import { getPopularBrands } from '@/lib/brands';
 import { getNotExpiredWhere } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: '/',
+  },
+  openGraph: {
+    url: '/',
+  },
+};
 
 const CARD_OFFER_SELECT = {
   id: true,
