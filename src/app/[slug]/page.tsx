@@ -189,7 +189,7 @@ export default async function OfferDetailPage({ params }: PageProps) {
         <div className={styles.container}>
           {/* Main post content */}
           <article className={styles.mainContent}>
-            {/* Offer Hero Image with centered Brand Logo Circle */}
+            {/* Offer Hero Image with overlapping bottom-left Brand Logo Circle */}
             {offer.imageUrl && (
               <div className={styles.heroBannerContainer}>
                 <div
