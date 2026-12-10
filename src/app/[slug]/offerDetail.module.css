@@ -35,7 +35,7 @@
 .heroBannerContainer {
   position: relative;
   width: 100%;
-  margin-bottom: 54px;
+  margin-bottom: var(--space-6, 24px);
 }
 
 .heroImageWrapper {
@@ -50,13 +50,14 @@
 
 .heroLogoCircle {
   position: absolute;
-  bottom: -40px;
-  left: 32px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
   width: 92px;
   height: 92px;
   border-radius: 50%;
   background: var(--color-white, #ffffff);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -427,7 +428,7 @@
   }
 
   .heroBannerContainer {
-    margin-bottom: 46px;
+    margin-bottom: 18px;
   }
 
   .heroImageWrapper {
@@ -438,8 +439,6 @@
   .heroLogoCircle {
     width: 76px;
     height: 76px;
-    bottom: -32px;
-    left: 20px;
   }
 
   .title {
