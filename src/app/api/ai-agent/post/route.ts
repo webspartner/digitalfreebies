@@ -326,10 +326,43 @@ async function createOrUpdateSingleOffer(item: SingleOfferPayload) {
       : 'software';
   const category = CATEGORY_SLUG_ALIASES[rawCategory] || rawCategory;
 
-  const specialCategory =
+  const SPECIAL_CATEGORY_ALIASES: Record<string, string> = {
+    general: 'General Freebies',
+    'general-freebies': 'General Freebies',
+    'general freebies': 'General Freebies',
+    student: 'Student Freebies',
+    students: 'Student Freebies',
+    'student-freebies': 'Student Freebies',
+    'student freebies': 'Student Freebies',
+    startup: 'Startup Freebies',
+    startups: 'Startup Freebies',
+    'startup-freebies': 'Startup Freebies',
+    'startup freebies': 'Startup Freebies',
+    'startups freebies': 'Startup Freebies',
+    purchase: 'Purchase Freebies',
+    'purchase-freebies': 'Purchase Freebies',
+    'purchase freebies': 'Purchase Freebies',
+    signup: 'Signups Freebies',
+    signups: 'Signups Freebies',
+    'signups-freebies': 'Signups Freebies',
+    'signups freebies': 'Signups Freebies',
+    trial: 'Trials Freebies',
+    trials: 'Trials Freebies',
+    'trials-freebies': 'Trials Freebies',
+    'trials freebies': 'Trials Freebies',
+    referral: 'Referrals Freebies',
+    referrals: 'Referrals Freebies',
+    'referrals-freebies': 'Referrals Freebies',
+    'referrals freebies': 'Referrals Freebies',
+    giveaway: 'Giveaways',
+    giveaways: 'Giveaways',
+  };
+  const rawSpecialCategory =
     typeof item.specialCategory === 'string' && item.specialCategory.trim()
       ? item.specialCategory.trim()
       : 'General Freebies';
+  const specialCategory =
+    SPECIAL_CATEGORY_ALIASES[rawSpecialCategory.toLowerCase()] || rawSpecialCategory;
 
   const downloadRemote = item.downloadImages !== false;
 
@@ -485,6 +518,7 @@ export async function GET() {
     specialCategories: [
       'General Freebies',
       'Student Freebies',
+      'Startup Freebies',
       'Purchase Freebies',
       'Signups Freebies',
       'Trials Freebies',

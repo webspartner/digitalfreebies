@@ -115,10 +115,12 @@ const CATEGORIES = [
 const SPECIAL_CATEGORIES = [
   { name: 'General Freebies', slug: 'general-freebies' },
   { name: 'Student Freebies', slug: 'student-freebies' },
+  { name: 'Startup Freebies', slug: 'startup-freebies' },
   { name: 'Purchase Freebies', slug: 'purchase-freebies' },
   { name: 'Signups Freebies', slug: 'signups-freebies' },
   { name: 'Trials Freebies', slug: 'trials-freebies' },
   { name: 'Referrals Freebies', slug: 'referrals-freebies' },
+  { name: 'Giveaways', slug: 'giveaways' },
 ];
 
 const BRAND_COLORS: Record<string, string> = {

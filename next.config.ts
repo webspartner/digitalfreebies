@@ -40,6 +40,11 @@ const nextConfig: NextConfig = {
         destination: '/category/learning',
         permanent: true,
       },
+      {
+        source: '/category/startups',
+        destination: '/category/startup-freebies',
+        permanent: true,
+      },
     ];
   },
   async rewrites() {

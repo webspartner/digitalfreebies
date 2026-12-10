@@ -33,10 +33,12 @@ const CATEGORIES = [
 const SPECIAL_CATEGORIES = [
   'General Freebies',
   'Student Freebies',
+  'Startup Freebies',
   'Purchase Freebies',
   'Signups Freebies',
   'Trials Freebies',
   'Referrals Freebies',
+  'Giveaways',
 ];
 const REGIONS = ['North America', 'Latin America', 'UK', 'Europe', 'Pacific Asia'];
 

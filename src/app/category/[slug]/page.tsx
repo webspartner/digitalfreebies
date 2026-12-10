@@ -16,10 +16,12 @@ const getCategoryBySlug = cache(async (slug: string) => {
 const SPECIAL_CATEGORY_MAP: Record<string, string> = {
   'general-freebies': 'General Freebies',
   'student-freebies': 'Student Freebies',
+  'startup-freebies': 'Startup Freebies',
   'purchase-freebies': 'Purchase Freebies',
   'signups-freebies': 'Signups Freebies',
   'trials-freebies': 'Trials Freebies',
   'referrals-freebies': 'Referrals Freebies',
+  giveaways: 'Giveaways',
 };
 
 const STANDARD_CATEGORY_MAP: Record<string, string> = {
