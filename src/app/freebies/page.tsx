@@ -70,7 +70,7 @@ export default async function AllFreebiesPage() {
         offers={sortedOffers}
         title="All Freebies"
         subtitle="Browse all our verified digital freebies, trials, and promotions."
-        initialCount={16}
+        initialCount={12}
         showFilters
         filterContext="all"
         allStandardCategories={allStandardCategories}

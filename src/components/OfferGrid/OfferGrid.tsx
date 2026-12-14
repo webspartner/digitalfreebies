@@ -308,7 +308,7 @@ export default function OfferGrid({
   const hasMore = visibleCount < offers.length;
 
   const loadMore = () => {
-    setVisibleCount((prev) => Math.min(prev + 8, offers.length));
+    setVisibleCount((prev) => Math.min(prev + 12, offers.length));
   };
 
   if (!regionOffers.length) {
