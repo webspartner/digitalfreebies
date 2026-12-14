@@ -121,8 +121,11 @@ export async function POST(request: NextRequest) {
       regions,
       label,
       isFeatured,
+      featuredOrder,
       isTrending,
       trendingOrder,
+      isWeeklyBest,
+      weeklyBestOrder,
       isActive,
       isOnHomepage,
       sortOrder,
@@ -139,10 +142,8 @@ export async function POST(request: NextRequest) {
 
     const rawSlug = createSlug(title);
     const slug = RESERVED_ROOT_SLUGS.has(rawSlug) ? `${rawSlug}-offer` : rawSlug;
-    const parsedTrendingOrder =
-      trendingOrder !== undefined && !isNaN(Number(trendingOrder))
-        ? Math.max(1, Number(trendingOrder))
-        : 1;
+    const parsePositiveOrder = (val: unknown) =>
+      val !== undefined && !isNaN(Number(val)) ? Math.max(1, Number(val)) : 1;
 
     const offer = await prisma.offer.create({
       data: {
@@ -162,9 +163,12 @@ export async function POST(request: NextRequest) {
         specialCategory: specialCategory || 'General Freebies',
         regions: JSON.stringify(normalizedRegions),
         label: label || null,
-        isFeatured: isFeatured || false,
+        isFeatured: Boolean(isFeatured),
+        featuredOrder: parsePositiveOrder(featuredOrder),
         isTrending: Boolean(isTrending),
-        trendingOrder: parsedTrendingOrder,
+        trendingOrder: parsePositiveOrder(trendingOrder),
+        isWeeklyBest: Boolean(isWeeklyBest),
+        weeklyBestOrder: parsePositiveOrder(weeklyBestOrder),
         isActive: isActive !== undefined ? isActive : true,
         isOnHomepage: isOnHomepage !== undefined ? isOnHomepage : true,
         sortOrder: sortOrder || 0,

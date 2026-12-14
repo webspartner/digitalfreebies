@@ -43,6 +43,7 @@ export default function AdminNav() {
   const allNavLinks = [
     { label: 'Dashboard', href: '/df-admin77', exact: true, moderatorAllowed: true },
     { label: 'Freebies', href: '/df-admin77/offers', exact: false, moderatorAllowed: true },
+    { label: 'Trending / Featured', href: '/df-admin77/featured-trending', exact: false, moderatorAllowed: true },
     { label: 'Not Working', href: '/df-admin77/not-working', exact: false, moderatorAllowed: true },
     { label: 'Categories', href: '/df-admin77/categories', exact: false, moderatorAllowed: false },
     { label: 'Media', href: '/df-admin77/media', exact: false, moderatorAllowed: true },

@@ -66,8 +66,11 @@ export default function EditOfferPage({ params }: PageProps) {
     regions: [] as string[],
     label: '',
     isFeatured: false,
+    featuredOrder: 1,
     isTrending: false,
     trendingOrder: 1,
+    isWeeklyBest: false,
+    weeklyBestOrder: 1,
     isActive: true,
     isOnHomepage: true,
     sortOrder: 0,
@@ -205,8 +208,11 @@ export default function EditOfferPage({ params }: PageProps) {
         regions,
         label: data.label || '',
         isFeatured: data.isFeatured || false,
+        featuredOrder: data.featuredOrder ? Number(data.featuredOrder) : 1,
         isTrending: Boolean(data.isTrending),
         trendingOrder: data.trendingOrder ? Number(data.trendingOrder) : 1,
+        isWeeklyBest: Boolean(data.isWeeklyBest),
+        weeklyBestOrder: data.weeklyBestOrder ? Number(data.weeklyBestOrder) : 1,
         isActive: data.isActive !== false,
         isOnHomepage: data.isOnHomepage !== false,
         sortOrder: data.sortOrder || 0,
@@ -654,9 +660,92 @@ export default function EditOfferPage({ params }: PageProps) {
                 )}
               </div>
 
-              <div className={styles.checkboxGroup}>
-                <input type="checkbox" id="isFeatured" checked={form.isFeatured} onChange={(e) => setForm({ ...form, isFeatured: e.target.checked })} />
-                <label htmlFor="isFeatured" className={styles.checkboxLabel}>Featured (show in top banner slider)</label>
+              {/* 4 Best Weekly Freebies Placement */}
+              <div
+                className={`${styles.formGroup} ${styles.formGridFull}`}
+                style={{
+                  background: 'rgba(106, 11, 158, 0.04)',
+                  border: '1px solid rgba(106, 11, 158, 0.18)',
+                  borderRadius: '10px',
+                  padding: '16px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '12px',
+                }}
+              >
+                <div className={styles.checkboxGroup}>
+                  <input
+                    type="checkbox"
+                    id="isWeeklyBest"
+                    checked={form.isWeeklyBest}
+                    onChange={(e) => setForm({ ...form, isWeeklyBest: e.target.checked })}
+                  />
+                  <label htmlFor="isWeeklyBest" className={styles.checkboxLabel} style={{ fontWeight: 700, color: 'var(--color-primary)' }}>
+                    Show in 4 Best Weekly Freebies (Homepage section below Featured — up to 4 per region)
+                  </label>
+                </div>
+
+                {form.isWeeklyBest && (
+                  <div style={{ maxWidth: '280px' }}>
+                    <label className={styles.formLabel}>
+                      Weekly Best Order Number (1 = First, up to 4)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={100}
+                      value={form.weeklyBestOrder}
+                      onChange={(e) =>
+                        setForm({ ...form, weeklyBestOrder: Math.max(1, parseInt(e.target.value) || 1) })
+                      }
+                      className={styles.formInput}
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Featured Top Slider Placement */}
+              <div
+                className={`${styles.formGroup} ${styles.formGridFull}`}
+                style={{
+                  background: 'rgba(106, 11, 158, 0.04)',
+                  border: '1px solid rgba(106, 11, 158, 0.18)',
+                  borderRadius: '10px',
+                  padding: '16px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '12px',
+                }}
+              >
+                <div className={styles.checkboxGroup}>
+                  <input
+                    type="checkbox"
+                    id="isFeatured"
+                    checked={form.isFeatured}
+                    onChange={(e) => setForm({ ...form, isFeatured: e.target.checked })}
+                  />
+                  <label htmlFor="isFeatured" className={styles.checkboxLabel} style={{ fontWeight: 700, color: 'var(--color-primary)' }}>
+                    Featured (show in top banner slider)
+                  </label>
+                </div>
+
+                {form.isFeatured && (
+                  <div style={{ maxWidth: '280px' }}>
+                    <label className={styles.formLabel}>
+                      Featured Slider Order Number (1 = First)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={100}
+                      value={form.featuredOrder}
+                      onChange={(e) =>
+                        setForm({ ...form, featuredOrder: Math.max(1, parseInt(e.target.value) || 1) })
+                      }
+                      className={styles.formInput}
+                    />
+                  </div>
+                )}
               </div>
 
               <div className={styles.checkboxGroup}>

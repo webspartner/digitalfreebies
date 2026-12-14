@@ -27,8 +27,11 @@ model Offer {
   tags            String   @default("[]")
   label           String?
   isFeatured      Boolean  @default(false)
+  featuredOrder   Int      @default(1)
   isTrending      Boolean  @default(false)
   trendingOrder   Int      @default(1)
+  isWeeklyBest    Boolean  @default(false)
+  weeklyBestOrder Int      @default(1)
   isActive        Boolean  @default(true)
   isOnHomepage    Boolean  @default(true)
   sortOrder       Int      @default(0)

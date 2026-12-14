@@ -35,19 +35,23 @@ const CARD_OFFER_SELECT = {
   label: true,
   category: true,
   specialCategory: true,
+  featuredOrder: true,
   trendingOrder: true,
+  isWeeklyBest: true,
+  weeklyBestOrder: true,
   regions: true,
 } as const;
 
 export default async function HomePage() {
   const notExpiredWhere = getNotExpiredWhere();
 
-  const [featuredOffers, trendingOffers, allOffers, faqItems, popularBrands] = await Promise.all([
+  const [featuredOffers, trendingOffers, weeklyBestOffers, allOffers, faqItems, popularBrands] = await Promise.all([
     // Fetch featured offers for the slider (never show expired on homepage)
     prisma.offer.findMany({
       where: { isActive: true, isFeatured: true, ...notExpiredWhere },
       select: CARD_OFFER_SELECT,
       orderBy: [
+        { featuredOrder: 'asc' },
         { sortOrder: 'asc' },
         { createdAt: 'desc' },
       ],
@@ -58,6 +62,15 @@ export default async function HomePage() {
       select: CARD_OFFER_SELECT,
       orderBy: [
         { trendingOrder: 'asc' },
+        { updatedAt: 'desc' },
+      ],
+    }),
+    // Fetch manually curated 4 Best Weekly Freebies (ordered by weeklyBestOrder 1..4)
+    prisma.offer.findMany({
+      where: { isActive: true, isWeeklyBest: true, ...notExpiredWhere },
+      select: CARD_OFFER_SELECT,
+      orderBy: [
+        { weeklyBestOrder: 'asc' },
         { updatedAt: 'desc' },
       ],
     }),
@@ -78,7 +91,7 @@ export default async function HomePage() {
     getPopularBrands(30),
   ]);
 
-  const weeklyOffers = [...trendingOffers, ...featuredOffers, ...allOffers].filter(
+  const fallbackWeeklyOffers = [...trendingOffers, ...featuredOffers, ...allOffers].filter(
     (offer, idx, arr) => arr.findIndex((o) => o.id === offer.id) === idx
   );
 
@@ -94,9 +107,9 @@ export default async function HomePage() {
         <FeaturedFreebies offers={featuredOffers} />
       )}
 
-      {/* 3 Best Weekly Freebies (below Featured) */}
-      {weeklyOffers.length > 0 && (
-        <WeeklyFreebies offers={weeklyOffers} />
+      {/* 4 Best Weekly Freebies (below Featured) */}
+      {(weeklyBestOffers.length > 0 || fallbackWeeklyOffers.length > 0) && (
+        <WeeklyFreebies offers={weeklyBestOffers} fallbackOffers={fallbackWeeklyOffers} />
       )}
 
       {/* Trending Offers Section */}

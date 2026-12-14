@@ -22,6 +22,7 @@ interface WeeklyOffer {
 
 interface WeeklyFreebiesProps {
   offers: WeeklyOffer[];
+  fallbackOffers?: WeeklyOffer[];
 }
 
 const BRAND_TILE_STYLES: Record<string, { bg: string; color: string; border?: string }> = {
@@ -43,15 +44,19 @@ const BRAND_TILE_STYLES: Record<string, { bg: string; color: string; border?: st
   'Twitch': { bg: '#9146FF', color: '#ffffff' },
 };
 
-export default function WeeklyFreebies({ offers }: WeeklyFreebiesProps) {
+export default function WeeklyFreebies({ offers, fallbackOffers = [] }: WeeklyFreebiesProps) {
   const { selectedRegion } = useRegion();
-  const topFour = useMemo(
-    () =>
-      offers
-        .filter((offer) => offerMatchesRegion(offer.regions, selectedRegion))
-        .slice(0, 4),
-    [offers, selectedRegion]
-  );
+  const topFour = useMemo(() => {
+    const curated = offers.filter((offer) =>
+      offerMatchesRegion(offer.regions, selectedRegion)
+    );
+    if (curated.length > 0) {
+      return curated.slice(0, 4);
+    }
+    return fallbackOffers
+      .filter((offer) => offerMatchesRegion(offer.regions, selectedRegion))
+      .slice(0, 4);
+  }, [offers, fallbackOffers, selectedRegion]);
   if (!topFour.length) return null;
 
   return (

@@ -95,10 +95,17 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
         ...(body.specialCategory !== undefined && { specialCategory: body.specialCategory }),
         ...(computedRegionsJson !== undefined && { regions: computedRegionsJson }),
         ...(body.label !== undefined && { label: body.label || null }),
-        ...(body.isFeatured !== undefined && { isFeatured: body.isFeatured }),
+        ...(body.isFeatured !== undefined && { isFeatured: Boolean(body.isFeatured) }),
+        ...(body.featuredOrder !== undefined && {
+          featuredOrder: Math.max(1, Number(body.featuredOrder) || 1),
+        }),
         ...(body.isTrending !== undefined && { isTrending: Boolean(body.isTrending) }),
         ...(body.trendingOrder !== undefined && {
           trendingOrder: Math.max(1, Number(body.trendingOrder) || 1),
+        }),
+        ...(body.isWeeklyBest !== undefined && { isWeeklyBest: Boolean(body.isWeeklyBest) }),
+        ...(body.weeklyBestOrder !== undefined && {
+          weeklyBestOrder: Math.max(1, Number(body.weeklyBestOrder) || 1),
         }),
         ...(body.isActive !== undefined && { isActive: body.isActive }),
         ...(body.isOnHomepage !== undefined && { isOnHomepage: body.isOnHomepage }),
