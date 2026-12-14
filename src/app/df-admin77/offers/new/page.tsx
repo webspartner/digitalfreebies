@@ -325,6 +325,10 @@ export default function NewOfferPage() {
       <AdminNav />
 
       <main className={styles.adminMain}>
+        <Link href="/df-admin77/offers" className={styles.backLink}>
+          ← Back to Freebies
+        </Link>
+
         <h1 className={styles.pageTitle}>Add New Freebie</h1>
         <p className={styles.pageSubtitle}>Create a new digital freebie to display on the platform.</p>
 

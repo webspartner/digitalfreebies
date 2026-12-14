@@ -355,6 +355,10 @@ export default function EditOfferPage({ params }: PageProps) {
       <AdminNav />
 
       <main className={styles.adminMain}>
+        <Link href="/df-admin77/offers" className={styles.backLink}>
+          ← Back to Freebies
+        </Link>
+
         <div
           style={{
             display: 'flex',
