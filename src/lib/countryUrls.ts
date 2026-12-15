@@ -187,15 +187,24 @@ const COUNTRY_TO_REGION: Record<string, SpecificRegion> = {
   GE: 'Pacific Asia',
 };
 
+// Within Europe, only these countries are auto-assigned to the 'Europe' region; all others default to 'Global'.
+const AUTO_EUROPE_REGION_COUNTRIES = new Set(['DE', 'AT', 'FR', 'ES']);
+
 /**
  * Maps a 2-letter ISO country code (from visitor IP GeoIP) to the matching site RegionOption.
- * Falls back to 'Global' if the country is unknown or outside the 5 defined regions.
+ * Falls back to 'Global' if the country is unknown, outside the 5 defined regions,
+ * or is a European country outside DE/AT/FR/ES.
  */
 export function getRegionForCountryCode(countryCode?: string | null): RegionOption {
   if (!countryCode) return 'Global';
   const normalized = countryCode.trim().toUpperCase();
   const code = normalized === 'UK' ? 'GB' : normalized;
-  return COUNTRY_TO_REGION[code] || 'Global';
+  const mappedRegion = COUNTRY_TO_REGION[code];
+  if (!mappedRegion) return 'Global';
+  if (mappedRegion === 'Europe' && !AUTO_EUROPE_REGION_COUNTRIES.has(code)) {
+    return 'Global';
+  }
+  return mappedRegion;
 }
 
 function isValidHttpUrl(value: string): boolean {
