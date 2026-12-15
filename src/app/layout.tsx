@@ -7,7 +7,7 @@ import { RegionProvider } from "@/context/RegionContext";
 import { DialogProvider } from "@/components/ConfirmDialog/ConfirmDialog";
 import GoogleAnalyticsTag from "@/components/GoogleAnalyticsTag/GoogleAnalyticsTag";
 import { getTechnicalSettings } from "@/lib/technicalSettings";
-import { REGION_COOKIE_NAME, isValidRegion } from "@/lib/regions";
+import { REGION_MANUAL_COOKIE_NAME, isValidRegion } from "@/lib/regions";
 import { getVisitorCountryCodeFromHeaders } from "@/lib/geoip";
 import { getRegionForCountryCode } from "@/lib/countryUrls";
 
@@ -70,15 +70,15 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const cookieStore = await cookies();
-  const rawRegion = cookieStore.get(REGION_COOKIE_NAME)?.value;
+  const rawRegion = cookieStore.get(REGION_MANUAL_COOKIE_NAME)?.value;
   const decodedRegion = rawRegion ? decodeURIComponent(rawRegion) : undefined;
 
   let initialRegion: string;
   if (isValidRegion(decodedRegion)) {
-    // Respect the visitor's manually chosen region
+    // Respect the visitor's explicitly chosen region
     initialRegion = decodedRegion;
   } else {
-    // First visit: automatically assign the visitor's region from their IP address
+    // Automatically assign the visitor's region from their IP address
     const headersList = await headers();
     const visitorCountry = getVisitorCountryCodeFromHeaders(headersList);
     initialRegion = getRegionForCountryCode(visitorCountry);

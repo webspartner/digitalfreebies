@@ -22,6 +22,7 @@ export const REGION_LABELS: Record<string, string> = {
 };
 
 export const REGION_COOKIE_NAME = 'df_region';
+export const REGION_MANUAL_COOKIE_NAME = 'df_region_manual';
 
 export function isValidRegion(region?: string | null): region is RegionOption {
   if (!region) return false;

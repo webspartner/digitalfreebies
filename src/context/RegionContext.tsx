@@ -5,6 +5,7 @@ import {
   ALL_REGIONS,
   REGION_COOKIE_NAME,
   REGION_LABELS,
+  REGION_MANUAL_COOKIE_NAME,
   isValidRegion,
 } from '@/lib/regions';
 
@@ -22,33 +23,41 @@ const RegionContext = createContext<RegionContextValue>({
   regions: ALL_REGIONS,
 });
 
-function readClientSavedRegion(): string | null {
+function readManualRegion(): string | null {
   if (typeof window === 'undefined') return null;
   try {
     const cookieMatch = document.cookie
       .split('; ')
-      .find((row) => row.startsWith(`${REGION_COOKIE_NAME}=`));
+      .find((row) => row.startsWith(`${REGION_MANUAL_COOKIE_NAME}=`));
     if (cookieMatch) {
       const val = decodeURIComponent(cookieMatch.split('=')[1] || '');
       if (isValidRegion(val)) return val;
     }
-    const stored = localStorage.getItem(REGION_COOKIE_NAME);
-    if (isValidRegion(stored)) return stored;
   } catch {
-    // ignore storage/cookie errors
+    // ignore cookie errors
   }
   return null;
 }
 
-function persistClientRegion(region: string) {
+function clearLegacyAutoRegionStorage() {
   if (typeof window === 'undefined') return;
   try {
-    document.cookie = `${REGION_COOKIE_NAME}=${encodeURIComponent(
-      region
-    )}; path=/; max-age=31536000; SameSite=Lax`;
-    localStorage.setItem(REGION_COOKIE_NAME, region);
+    document.cookie = `${REGION_COOKIE_NAME}=; path=/; max-age=0; SameSite=Lax`;
+    localStorage.removeItem(REGION_COOKIE_NAME);
   } catch {
     // ignore storage/cookie errors
+  }
+}
+
+function persistManualRegion(region: string) {
+  if (typeof window === 'undefined') return;
+  try {
+    document.cookie = `${REGION_MANUAL_COOKIE_NAME}=${encodeURIComponent(
+      region
+    )}; path=/; max-age=2592000; SameSite=Lax`;
+    clearLegacyAutoRegionStorage();
+  } catch {
+    // ignore cookie errors
   }
 }
 
@@ -62,21 +71,23 @@ export function RegionProvider({
   const validInitial = isValidRegion(initialRegion) ? initialRegion : 'Global';
   const [selectedRegion, setSelectedRegionState] = useState<string>(validInitial);
 
-  // Sync on mount if localStorage/cookie has a valid region
+  // Clean up legacy auto-persisted region and sync with manual override or current server GeoIP region
   useEffect(() => {
-    const saved = readClientSavedRegion();
-    if (saved && saved !== selectedRegion) {
-      setSelectedRegionState(saved);
-      persistClientRegion(saved);
-    } else if (!saved && validInitial !== 'Global') {
-      persistClientRegion(validInitial);
+    clearLegacyAutoRegionStorage();
+    const manual = readManualRegion();
+    if (manual) {
+      if (manual !== selectedRegion) {
+        setSelectedRegionState(manual);
+      }
+    } else if (validInitial !== selectedRegion) {
+      setSelectedRegionState(validInitial);
     }
-  }, []);
+  }, [validInitial]);
 
   const setSelectedRegion = useCallback((region: string) => {
     const nextRegion = isValidRegion(region) ? region : 'Global';
     setSelectedRegionState(nextRegion);
-    persistClientRegion(nextRegion);
+    persistManualRegion(nextRegion);
   }, []);
 
   const regionLabel = REGION_LABELS[selectedRegion] || selectedRegion;
