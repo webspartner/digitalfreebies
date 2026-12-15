@@ -233,9 +233,9 @@
   }
 
   .cardImageWrapper {
-    width: 45%;
-    min-width: 170px;
-    max-width: 280px;
+    width: 52%;
+    min-width: 195px;
+    max-width: 340px;
     height: auto;
     min-height: 204px;
     flex-shrink: 0;
