@@ -199,20 +199,33 @@
 /* Responsive */
 @media (min-width: 769px) {
   .sliderOuter {
-    --boxed-max: calc(var(--max-width, 1280px) * 1.3);
-    max-width: var(--boxed-max);
-    margin: 0 auto;
-    padding: 0 var(--space-6, 24px);
-    --slider-w: min(calc(100vw - 48px), calc(var(--boxed-max) - 48px));
-    --card-w: min(780px, calc(var(--slider-w) * 0.64));
-    --peek: calc((var(--slider-w) - var(--card-w)) / 2);
-    --gap: 24px;
+    max-width: none;
+    width: 100%;
+    margin: 0;
+    padding: 0 24px;
+    box-sizing: border-box;
   }
 
   .trackClip {
+    container-type: inline-size;
     border-radius: 5px;
+    padding: 8px 0 12px;
+    --gap: 20px;
+    --card-w: calc((100cqi - 2 * var(--gap)) / 3);
+    --peek: calc(var(--card-w) + var(--gap));
   }
 
+  .cardInactive {
+    transform: scale(0.95);
+  }
+
+  .cardInactive .cardImageWrapper,
+  .cardInactive .cardContent {
+    opacity: 0.72;
+  }
+}
+
+@media (min-width: 1150px) {
   .card {
     flex-direction: row;
     align-items: stretch;
@@ -220,26 +233,72 @@
   }
 
   .cardImageWrapper {
-    width: 442px;
+    width: 45%;
+    min-width: 170px;
+    max-width: 280px;
     height: auto;
     min-height: 204px;
     flex-shrink: 0;
   }
 
+  .logoCircle {
+    width: 72px;
+    height: 72px;
+  }
+
+  .logoLetter {
+    font-size: 28px;
+  }
+
   .cardContent {
-    padding: 18px 26px;
+    padding: 16px 20px;
     justify-content: center;
+    min-width: 0;
   }
 
   .cardTitle {
-    font-size: var(--font-size-xl, 20px);
+    font-size: 17px;
+    line-height: 1.3;
     margin-bottom: 6px;
+    -webkit-line-clamp: 3;
   }
 
   .cardDescription {
-    font-size: var(--font-size-sm, 14px);
-    margin-bottom: 14px;
+    font-size: 13.5px;
+    line-height: 1.45;
+    margin-bottom: 0;
     -webkit-line-clamp: 3;
+    flex: 0 1 auto;
+  }
+
+  .cardButton {
+    display: none;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1149px) {
+  .card {
+    flex-direction: column;
+  }
+
+  .cardImageWrapper {
+    width: 100%;
+    height: 150px;
+    min-height: 150px;
+  }
+
+  .cardContent {
+    padding: 14px 16px;
+  }
+
+  .cardDescription {
+    margin-bottom: 0;
+    -webkit-line-clamp: 3;
+    flex: 0 1 auto;
+  }
+
+  .cardButton {
+    display: none;
   }
 }
 
