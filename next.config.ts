@@ -113,6 +113,15 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        source: '/forum/:page(login|register|forgot-password|reset-password|verify-email|profile|new)',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow',
+          },
+        ],
+      },
     ];
   },
 };
