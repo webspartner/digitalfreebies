@@ -127,27 +127,13 @@
 .footerBottomContent {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
+  text-align: center;
   max-width: var(--max-width);
   margin: 0 auto;
   padding: 0 var(--space-6);
   font-size: var(--font-size-xs);
   color: var(--color-gray-500);
-}
-
-.footerBottomLinks {
-  display: flex;
-  gap: var(--space-6);
-}
-
-.footerBottomLink {
-  color: var(--color-gray-500);
-  transition: color var(--transition-fast);
-  cursor: pointer;
-}
-
-.footerBottomLink:hover {
-  color: var(--color-gray-300);
 }
 
 /* Responsive */

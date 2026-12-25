@@ -94,6 +94,7 @@ export default function Footer({ hideNewsletter = false }: FooterProps) {
             <Link href="/legal#takedowns" className={styles.footerLink}>Contact</Link>
             <Link href="/#faq" className={styles.footerLink}>FAQ</Link>
             <Link href="/forum" className={styles.footerLink}>Community Forum</Link>
+            <Link href="/sitemap" className={styles.footerLink}>Sitemap</Link>
           </div>
         </div>
 
@@ -114,13 +115,6 @@ export default function Footer({ hideNewsletter = false }: FooterProps) {
       <div className={styles.footerBottom}>
         <div className={styles.footerBottomContent}>
           <span>© {new Date().getFullYear()} DigitalFreebies.io — All rights reserved.</span>
-          <div className={styles.footerBottomLinks}>
-            <Link href="/legal" className={styles.footerBottomLink}>Legal &amp; Takedowns</Link>
-            <Link href="/privacy-policy" className={styles.footerBottomLink}>Privacy</Link>
-            <Link href="/terms-of-service" className={styles.footerBottomLink}>Terms</Link>
-            <Link href="/disclaimer" className={styles.footerBottomLink}>Disclaimer</Link>
-            <Link href="/sitemap" className={styles.footerBottomLink}>Sitemap</Link>
-          </div>
         </div>
       </div>
     </footer>
