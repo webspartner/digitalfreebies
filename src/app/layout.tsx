@@ -57,9 +57,9 @@ export async function generateMetadata(): Promise<Metadata> {
       siteName: "DigitalFreebies.io",
     },
     icons: {
-      icon: "/images/assets/favicon_ticket.png?v=9",
-      shortcut: "/images/assets/favicon_ticket.png?v=9",
-      apple: "/images/assets/favicon_ticket.png?v=9",
+      icon: "/images/assets/favicon_ticket.png?v=10",
+      shortcut: "/images/assets/favicon_ticket.png?v=10",
+      apple: "/images/assets/favicon_ticket.png?v=10",
     },
   };
 }
