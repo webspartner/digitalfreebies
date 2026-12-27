@@ -30,7 +30,7 @@
   color: var(--color-white, #ffffff);
   text-decoration: none;
   font-weight: 700;
-  background-image: url('/images/assets/logo_white.png');
+  background-image: url('/images/assets/logo_white_ticket.png');
   background-size: contain;
   background-repeat: no-repeat;
   background-position: left center;
