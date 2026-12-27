@@ -101,10 +101,10 @@ export default function AdminLoginPage() {
       <div className={styles.loginCard}>
         <div className={styles.loginHeader}>
           <Image
-            src="/images/assets/logo_ticket.png?v=6"
+            src="/images/assets/logo_ticket.png?v=7"
             alt="DigitalFreebies.io"
             width={1000}
-            height={157}
+            height={160}
             priority
             unoptimized
             className={styles.logoImage}
