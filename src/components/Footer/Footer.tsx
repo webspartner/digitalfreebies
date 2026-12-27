@@ -19,10 +19,10 @@ export default function Footer({ hideNewsletter = false }: FooterProps) {
         <div className={styles.footerBrand}>
           <div className={styles.footerLogo}>
             <Image 
-              src="/images/assets/logo_white_ticket.png?v=3" 
+              src="/images/assets/logo_white_ticket.png?v=5" 
               alt="DigitalFreebies.io" 
               width={1000} 
-              height={165} 
+              height={163} 
               unoptimized
               style={{ width: '160px', height: 'auto', objectFit: 'contain' }}
             />
