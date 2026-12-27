@@ -415,10 +415,10 @@ export default function Header() {
           {/* Logo */}
           <Link href="/" className={styles.logo}>
             <Image
-              src="/images/assets/logo_ticket.png?v=2"
+              src="/images/assets/logo_ticket.png?v=3"
               alt="DigitalFreebies.io"
               width={1000}
-              height={164}
+              height={165}
               priority
               unoptimized
               className={styles.logoImage}
