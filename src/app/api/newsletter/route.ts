@@ -1,4 +1,5 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { consumeRateLimit, getClientIp } from '@/lib/auth';
 import {
   addNewsletterSubscriber,
   getNewsletterStore,
@@ -6,10 +7,40 @@ import {
   syncSubscriberToPlatform,
 } from '@/lib/newsletterStore';
 
-export async function POST(request: Request) {
+const MAX_SUBSCRIBES_PER_WINDOW = 5;
+const SUBSCRIBE_WINDOW_MS = 15 * 60 * 1000;
+
+export async function POST(request: NextRequest) {
   try {
+    const ip = getClientIp(request);
+    const rate = consumeRateLimit(
+      `newsletter_subscribe:${ip}`,
+      MAX_SUBSCRIBES_PER_WINDOW,
+      SUBSCRIBE_WINDOW_MS
+    );
+    if (!rate.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Too many subscription attempts. Please try again later.',
+        },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(rate.retryAfterSeconds) },
+        }
+      );
+    }
+
     const body = await request.json();
-    const { email } = body;
+    const { email, website } = body || {};
+
+    // Silent bot honeypot
+    if (website) {
+      return NextResponse.json({
+        success: true,
+        message: 'Successfully subscribed! You will receive new freebie alerts.',
+      });
+    }
 
     if (!email || typeof email !== 'string') {
       return NextResponse.json(
@@ -20,7 +51,7 @@ export async function POST(request: Request) {
 
     const normalizedEmail = email.trim().toLowerCase();
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(normalizedEmail)) {
+    if (normalizedEmail.length > 254 || !emailRegex.test(normalizedEmail)) {
       return NextResponse.json(
         { success: false, error: 'Please enter a valid email address' },
         { status: 400 }

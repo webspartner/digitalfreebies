@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { verifyToken } from '@/lib/auth';
+import { getAdminFromRequest } from '@/lib/auth';
 import { logActivity } from '@/lib/audit';
+import { validateHttpUrl } from '@/lib/urlSafety';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -10,9 +11,7 @@ interface RouteContext {
 // PATCH /api/admin/forum/[id] - Update status (approve, reject) or edit submission
 export async function PATCH(request: NextRequest, { params }: RouteContext) {
   try {
-    const authHeader = request.headers.get('Authorization');
-    const token = authHeader?.replace('Bearer ', '');
-    const admin = token ? verifyToken(token) : null;
+    const admin = getAdminFromRequest(request);
     if (!admin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -29,7 +28,16 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     const dataToUpdate: Record<string, unknown> = {};
     if (status) dataToUpdate.status = status;
     if (title) dataToUpdate.title = title.trim();
-    if (dealUrl) dataToUpdate.dealUrl = dealUrl.trim();
+    if (dealUrl) {
+      const validUrl = validateHttpUrl(dealUrl);
+      if (!validUrl) {
+        return NextResponse.json(
+          { error: 'Deal URL must be a valid http:// or https:// address' },
+          { status: 400 }
+        );
+      }
+      dataToUpdate.dealUrl = validUrl;
+    }
     if (brand !== undefined) dataToUpdate.brand = brand ? brand.trim() : null;
     if (category) dataToUpdate.category = category.trim();
     if (description) dataToUpdate.description = description.trim();
@@ -60,9 +68,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
 // DELETE /api/admin/forum/[id] - Permanently delete forum post
 export async function DELETE(request: NextRequest, { params }: RouteContext) {
   try {
-    const authHeader = request.headers.get('Authorization');
-    const token = authHeader?.replace('Bearer ', '');
-    const admin = token ? verifyToken(token) : null;
+    const admin = getAdminFromRequest(request);
     if (!admin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }

@@ -34,13 +34,6 @@ export function extractVisitorIpFromHeaders(headersList: Headers): string | null
   const cfConnectingIp = headersList.get('cf-connecting-ip');
   if (cfConnectingIp) candidates.push(cfConnectingIp);
 
-  const forwardedFor = headersList.get('x-forwarded-for');
-  if (forwardedFor) {
-    for (const part of forwardedFor.split(',')) {
-      candidates.push(part);
-    }
-  }
-
   const realIp = headersList.get('x-real-ip');
   if (realIp) candidates.push(realIp);
 

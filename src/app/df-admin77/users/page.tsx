@@ -96,12 +96,7 @@ export default function AdminUsersPage() {
   const router = useRouter();
 
   useEffect(() => {
-    const token = localStorage.getItem('admin_token');
     const userStr = localStorage.getItem('admin_user');
-    if (!token) {
-      router.push('/df-admin77/login');
-      return;
-    }
     let role: 'admin' | 'moderator' = 'admin';
     if (userStr) {
       try {
@@ -115,21 +110,19 @@ export default function AdminUsersPage() {
         // ignore
       }
     }
-    fetchAllData(token, role);
+    fetchAllData(role);
   }, [router]);
 
-  const fetchAllData = async (token?: string, roleOverride?: 'admin' | 'moderator') => {
-    const t = token || localStorage.getItem('admin_token');
-    if (!t) return;
+  const fetchAllData = async (roleOverride?: 'admin' | 'moderator') => {
     const role = roleOverride || currentRole;
     setLoading(true);
     try {
       const requests: Promise<Response>[] = [
-        fetch('/api/admin/forum-users', { headers: { Authorization: `Bearer ${t}` } }),
-        fetch('/api/admin/forum/bans', { headers: { Authorization: `Bearer ${t}` } }),
+        fetch('/api/admin/forum-users', { credentials: 'same-origin' }),
+        fetch('/api/admin/forum/bans', { credentials: 'same-origin' }),
       ];
       if (role === 'admin') {
-        requests.push(fetch('/api/users', { headers: { Authorization: `Bearer ${t}` } }));
+        requests.push(fetch('/api/users', { credentials: 'same-origin' }));
       }
 
       const [forumRes, bansRes, adminRes] = await Promise.all(requests);
@@ -174,16 +167,13 @@ export default function AdminUsersPage() {
       return;
     }
 
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     setSubmitting(true);
     try {
       const res = await fetch('/api/admin/forum-users', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           username: newForumUsername.trim(),
@@ -204,7 +194,7 @@ export default function AdminUsersPage() {
       setNewForumPassword('');
       setConfirmForumPassword('');
       setShowAddForumModal(false);
-      fetchAllData(token);
+      fetchAllData();
     } catch {
       setError('Network error creating forum user');
     } finally {
@@ -244,9 +234,6 @@ export default function AdminUsersPage() {
       return;
     }
 
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     setSubmitting(true);
     try {
       const payload: { username?: string; email?: string; password?: string } = {
@@ -259,9 +246,9 @@ export default function AdminUsersPage() {
 
       const res = await fetch(`/api/admin/forum-users/${editingForumUser.id}`, {
         method: 'PUT',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(payload),
       });
@@ -274,7 +261,7 @@ export default function AdminUsersPage() {
 
       setSuccess(`Forum user "${data.username}" updated successfully.`);
       setEditingForumUser(null);
-      fetchAllData(token);
+      fetchAllData();
     } catch {
       setError('Network error updating forum user');
     } finally {
@@ -296,17 +283,14 @@ export default function AdminUsersPage() {
       return;
     }
 
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     setError('');
     setSuccess('');
     try {
       const res = await fetch(`/api/admin/forum-users/${user.id}`, {
         method: 'PUT',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           isBanned: nextBanned,
@@ -327,7 +311,7 @@ export default function AdminUsersPage() {
           ? `Banned forum user "${user.username}"${user.lastIp ? ` and IP ${user.lastIp}` : ''}.`
           : `Unbanned forum user "${user.username}".`
       );
-      fetchAllData(token);
+      fetchAllData();
     } catch {
       setError('Network error updating ban status');
     }
@@ -338,16 +322,14 @@ export default function AdminUsersPage() {
     if (!manualBanIp.trim()) return;
     setError('');
     setSuccess('');
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
 
     setSubmitting(true);
     try {
       const res = await fetch('/api/admin/forum/bans', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           ipAddress: manualBanIp.trim(),
@@ -362,7 +344,7 @@ export default function AdminUsersPage() {
       setManualBanIp('');
       setManualBanReason('');
       setSuccess(data.message || 'IP address banned.');
-      fetchAllData(token);
+      fetchAllData();
     } catch {
       setError('Network error banning IP');
     } finally {
@@ -382,19 +364,16 @@ export default function AdminUsersPage() {
       return;
     }
 
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     try {
       const params = new URLSearchParams({ ip: entry.ipAddress });
       if (entry.userId) params.set('userId', String(entry.userId));
       const res = await fetch(`/api/admin/forum/bans?${params.toString()}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'same-origin',
       });
       if (res.ok) {
         setSuccess(`Unbanned IP ${entry.ipAddress}.`);
-        fetchAllData(token);
+        fetchAllData();
       }
     } catch {
       setError('Failed to unban IP address');
@@ -407,15 +386,12 @@ export default function AdminUsersPage() {
       : `Are you sure you want to delete forum user "${user.username}"?`;
     if (!(await confirm(msg))) return;
 
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     try {
       const res = await fetch(
         `/api/admin/forum-users/${user.id}${deleteContent ? '?deleteContent=true' : ''}`,
         {
           method: 'DELETE',
-          headers: { Authorization: `Bearer ${token}` },
+          credentials: 'same-origin',
         }
       );
 
@@ -433,7 +409,7 @@ export default function AdminUsersPage() {
       if (editingForumUser?.id === user.id) {
         setEditingForumUser(null);
       }
-      fetchAllData(token);
+      fetchAllData();
     } catch {
       setError('Network error deleting forum user');
     }
@@ -450,8 +426,8 @@ export default function AdminUsersPage() {
       return;
     }
 
-    if (newAdminPassword.length < 6) {
-      setError('Password must be at least 6 characters long');
+    if (newAdminPassword.length < 12) {
+      setError('Staff password must be at least 12 characters long');
       return;
     }
 
@@ -462,16 +438,13 @@ export default function AdminUsersPage() {
     );
     if (!adminPassword) return;
 
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     setSubmitting(true);
     try {
       const res = await fetch('/api/users', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           username: newAdminUsername.trim(),
@@ -497,7 +470,7 @@ export default function AdminUsersPage() {
       setNewAdminPassword('');
       setConfirmAdminPassword('');
       setShowAddAdminModal(false);
-      fetchAllData(token);
+      fetchAllData();
     } catch {
       setError('Network error creating staff user');
     } finally {
@@ -528,8 +501,8 @@ export default function AdminUsersPage() {
       return;
     }
 
-    if (editAdminPassword && editAdminPassword.length < 6) {
-      setError('Password must be at least 6 characters long');
+    if (editAdminPassword && editAdminPassword.length < 12) {
+      setError('Staff password must be at least 12 characters long');
       return;
     }
 
@@ -542,9 +515,6 @@ export default function AdminUsersPage() {
       `Enter your current admin password to confirm saving changes to "${editingAdmin.username}".`
     );
     if (!adminPassword) return;
-
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
 
     setSubmitting(true);
     try {
@@ -566,9 +536,9 @@ export default function AdminUsersPage() {
 
       const res = await fetch(`/api/users/${editingAdmin.id}`, {
         method: 'PUT',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(payload),
       });
@@ -596,7 +566,7 @@ export default function AdminUsersPage() {
         `${data.role === 'moderator' ? 'Moderator' : 'Admin'} account "${data.username}" updated successfully.`
       );
       setEditingAdmin(null);
-      fetchAllData(token);
+      fetchAllData();
     } catch {
       setError('Network error updating account');
     } finally {
@@ -618,15 +588,12 @@ export default function AdminUsersPage() {
       return;
     }
 
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     try {
       const res = await fetch(`/api/users/${user.id}`, {
         method: 'DELETE',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ adminPassword }),
       });
@@ -645,7 +612,7 @@ export default function AdminUsersPage() {
       }
 
       setSuccess(`Account "${user.username}" deleted successfully.`);
-      fetchAllData(token);
+      fetchAllData();
     } catch {
       setError('Network error deleting account');
     }
@@ -1293,16 +1260,16 @@ export default function AdminUsersPage() {
                     </div>
 
                     <div className={styles.formGroup}>
-                      <label className={styles.formLabel}>Password * (min 6 characters)</label>
+                      <label className={styles.formLabel}>Password * (min 12 characters)</label>
                       <div className={styles.passwordInputWrapper}>
                         <input
                           type={showNewAdminPassword ? 'text' : 'password'}
                           className={styles.formInput}
                           value={newAdminPassword}
                           onChange={(e) => setNewAdminPassword(e.target.value)}
-                          placeholder="••••••••"
+                          placeholder="••••••••••••"
                           required
-                          minLength={6}
+                          minLength={12}
                         />
                         <button
                           type="button"
@@ -1323,9 +1290,9 @@ export default function AdminUsersPage() {
                           className={styles.formInput}
                           value={confirmAdminPassword}
                           onChange={(e) => setConfirmAdminPassword(e.target.value)}
-                          placeholder="••••••••"
+                          placeholder="••••••••••••"
                           required
-                          minLength={6}
+                          minLength={12}
                         />
                         <button
                           type="button"
@@ -1410,7 +1377,7 @@ export default function AdminUsersPage() {
 
                     <div className={styles.formGroup}>
                       <label className={styles.formLabel}>
-                        New Password (leave blank to keep current)
+                        New Password (min 12 chars, leave blank to keep current)
                       </label>
                       <div className={styles.passwordInputWrapper}>
                         <input
@@ -1419,7 +1386,7 @@ export default function AdminUsersPage() {
                           value={editAdminPassword}
                           onChange={(e) => setEditAdminPassword(e.target.value)}
                           placeholder="New password (optional)"
-                          minLength={6}
+                          minLength={12}
                         />
                         <button
                           type="button"
@@ -1441,7 +1408,7 @@ export default function AdminUsersPage() {
                           value={editAdminConfirmPassword}
                           onChange={(e) => setEditAdminConfirmPassword(e.target.value)}
                           placeholder="Confirm new password"
-                          minLength={6}
+                          minLength={12}
                         />
                         <button
                           type="button"

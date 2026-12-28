@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import prisma from '@/lib/prisma';
-import { verifyToken, verifyPassword } from '@/lib/auth';
+import { getAdminFromRequest, isFullAdmin, verifyPassword } from '@/lib/auth';
 import { logActivity } from '@/lib/audit';
 import { getTodayIso } from '@/lib/trafficStats';
 
@@ -148,12 +148,11 @@ function buildHourlyRangePoints(
 
 export async function GET(request: NextRequest) {
   try {
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.replace('Bearer ', '');
-    const admin = token ? verifyToken(token) : null;
+    const admin = getAdminFromRequest(request);
     if (!admin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    const fullAdmin = isFullAdmin(admin);
 
     const { searchParams } = new URL(request.url);
     const daysParam = parseInt(searchParams.get('days') || '14', 10);
@@ -183,10 +182,10 @@ export async function GET(request: NextRequest) {
     if (!isGraphConfigured) {
       return NextResponse.json({
         configured: false,
-        measurementId,
-        propertyId,
-        hasServiceAccount: Boolean(clientEmail && privateKey),
-        clientEmail,
+        measurementId: fullAdmin ? measurementId : '',
+        propertyId: fullAdmin ? propertyId : '',
+        hasServiceAccount: fullAdmin ? Boolean(clientEmail && privateKey) : false,
+        clientEmail: fullAdmin ? clientEmail : '',
         points: [],
         totals: { users: 0, pageViews: 0, sessions: 0 },
         summary: {
@@ -269,11 +268,11 @@ export async function GET(request: NextRequest) {
           reportData?.error?.message || 'Google Analytics Data API returned an error';
         return NextResponse.json({
           configured: true,
-          measurementId,
-          propertyId: cleanPropId,
-          hasServiceAccount: true,
-          clientEmail,
-          apiError: apiErr,
+          measurementId: fullAdmin ? measurementId : '',
+          propertyId: fullAdmin ? cleanPropId : '',
+          hasServiceAccount: fullAdmin,
+          clientEmail: fullAdmin ? clientEmail : '',
+          apiError: fullAdmin ? apiErr : 'Analytics temporarily unavailable',
           activeNow: 0,
           points: days === 1 ? buildHourlyRangePoints([]) : buildDateRangePoints(days, []),
           totals: { users: 0, pageViews: 0, sessions: 0 },
@@ -332,10 +331,10 @@ export async function GET(request: NextRequest) {
 
       return NextResponse.json({
         configured: true,
-        measurementId,
-        propertyId: cleanPropId,
-        hasServiceAccount: true,
-        clientEmail,
+        measurementId: fullAdmin ? measurementId : '',
+        propertyId: fullAdmin ? cleanPropId : '',
+        hasServiceAccount: fullAdmin,
+        clientEmail: fullAdmin ? clientEmail : '',
         activeNow,
         points,
         totals,
@@ -349,11 +348,11 @@ export async function GET(request: NextRequest) {
       const message = err instanceof Error ? err.message : 'Failed to fetch Google Analytics data';
       return NextResponse.json({
         configured: true,
-        measurementId,
-        propertyId,
-        hasServiceAccount: true,
-        clientEmail,
-        apiError: message,
+        measurementId: fullAdmin ? measurementId : '',
+        propertyId: fullAdmin ? propertyId : '',
+        hasServiceAccount: fullAdmin,
+        clientEmail: fullAdmin ? clientEmail : '',
+        apiError: fullAdmin ? message : 'Analytics temporarily unavailable',
         points: buildDateRangePoints(days, []),
         totals: { users: 0, pageViews: 0, sessions: 0 },
         summary: {
@@ -371,11 +370,12 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.replace('Bearer ', '');
-    const admin = token ? verifyToken(token) : null;
+    const admin = getAdminFromRequest(request);
     if (!admin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    if (!isFullAdmin(admin)) {
+      return NextResponse.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
     }
 
     const body = await request.json();
@@ -457,11 +457,29 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.replace('Bearer ', '');
-    const admin = token ? verifyToken(token) : null;
+    const admin = getAdminFromRequest(request);
     if (!admin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    if (!isFullAdmin(admin)) {
+      return NextResponse.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
+    }
+
+    const body = await request.json().catch(() => ({}));
+    const { adminPassword } = body;
+    if (!adminPassword || typeof adminPassword !== 'string') {
+      return NextResponse.json(
+        { error: 'Your current admin password is required to disconnect Google Analytics' },
+        { status: 400 }
+      );
+    }
+
+    const actingAdmin = await prisma.admin.findUnique({ where: { id: admin.id } });
+    if (!actingAdmin || !verifyPassword(adminPassword, actingAdmin.passwordHash)) {
+      return NextResponse.json(
+        { error: 'Incorrect admin password confirmation' },
+        { status: 401 }
+      );
     }
 
     await prisma.analyticsSettings.upsert({
@@ -477,6 +495,15 @@ export async function DELETE(request: NextRequest) {
         propertyId: '',
         serviceAccountJson: '',
       },
+    });
+
+    await logActivity({
+      actor: admin.username,
+      actorRole: 'admin',
+      action: 'SETTINGS_UPDATED',
+      category: 'settings',
+      summary: `Admin "${admin.username}" disconnected Google Analytics credentials`,
+      request,
     });
 
     return NextResponse.json({ success: true });

@@ -24,9 +24,15 @@ export default function AdminFaqPage() {
   const router = useRouter();
 
   useEffect(() => {
-    const token = localStorage.getItem('admin_token');
-    if (!token) { router.push('/df-admin77/login'); return; }
-    fetchFaq();
+    fetch('/api/admin/profile', { credentials: 'same-origin' })
+      .then((res) => {
+        if (res.status === 401) {
+          router.push('/df-admin77/login');
+          return;
+        }
+        fetchFaq();
+      })
+      .catch(() => fetchFaq());
   }, [router]);
 
   const fetchFaq = async () => {
@@ -44,11 +50,11 @@ export default function AdminFaqPage() {
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    const token = localStorage.getItem('admin_token');
     try {
       const res = await fetch('/api/faq', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       });
       if (!res.ok) { setError('Failed to add FAQ item'); return; }
@@ -59,13 +65,13 @@ export default function AdminFaqPage() {
   };
 
   const handleUpdate = async (id: number) => {
-    const token = localStorage.getItem('admin_token');
     const item = items.find((i) => i.id === id);
     if (!item) return;
     try {
       await fetch(`/api/faq/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question: item.question, answer: item.answer, sortOrder: item.sortOrder }),
       });
       setEditing(null);
@@ -74,11 +80,10 @@ export default function AdminFaqPage() {
 
   const handleDelete = async (id: number) => {
     if (!(await confirm('Delete this FAQ item?'))) return;
-    const token = localStorage.getItem('admin_token');
     try {
       await fetch(`/api/faq/${id}`, {
         method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` },
+        credentials: 'same-origin',
       });
       setItems(items.filter((i) => i.id !== id));
     } catch (err) { console.error('Error:', err); }

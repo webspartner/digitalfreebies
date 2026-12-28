@@ -37,10 +37,8 @@ export async function GET(request: NextRequest) {
       take: 15,
     });
 
-    const cookieToken = request.cookies.get('admin_token')?.value;
-
     return NextResponse.json(
-      { profile: admin, recentLogs, token: cookieToken || undefined },
+      { profile: admin, recentLogs },
       { headers: { 'Cache-Control': 'no-store' } }
     );
   } catch (error) {
@@ -136,9 +134,9 @@ export async function PUT(request: NextRequest) {
 
     // Password change
     if (newPassword && typeof newPassword === 'string' && newPassword.trim()) {
-      if (newPassword.length < 6) {
+      if (newPassword.length < 12) {
         return NextResponse.json(
-          { error: 'New password must be at least 6 characters long' },
+          { error: 'New staff password must be at least 12 characters long' },
           { status: 400 }
         );
       }
@@ -185,17 +183,20 @@ export async function PUT(request: NextRequest) {
     const response = NextResponse.json(
       {
         profile: updatedAdmin,
-        token: newToken,
         message: 'Profile updated successfully',
       },
       { headers: { 'Cache-Control': 'no-store' } }
     );
 
+    const isHttps =
+      request.headers.get('x-forwarded-proto') === 'https' ||
+      request.nextUrl.protocol === 'https:';
+
     response.cookies.set({
       name: 'admin_token',
       value: newToken,
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: isHttps,
       sameSite: 'strict',
       path: '/',
       maxAge: 60 * 60 * 12,

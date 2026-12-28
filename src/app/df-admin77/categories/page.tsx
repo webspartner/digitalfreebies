@@ -48,12 +48,15 @@ export default function AdminCategoriesPage() {
   const router = useRouter();
 
   useEffect(() => {
-    const token = localStorage.getItem('admin_token');
-    if (!token) {
-      router.push('/df-admin77/login');
-      return;
-    }
-    fetchCategories();
+    fetch('/api/admin/profile', { credentials: 'same-origin' })
+      .then((res) => {
+        if (res.status === 401) {
+          router.push('/df-admin77/login');
+          return;
+        }
+        fetchCategories();
+      })
+      .catch(() => fetchCategories());
   }, [router]);
 
   const clearFrontendCategoryCache = () => {
@@ -79,8 +82,6 @@ export default function AdminCategoriesPage() {
   };
 
   const persistNewOrder = async (nextCategories: Category[]) => {
-    const token = localStorage.getItem('admin_token');
-
     setReorderState('saving');
     try {
       const res = await fetch('/api/categories', {
@@ -88,7 +89,6 @@ export default function AdminCategoriesPage() {
         credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           orderedIds: nextCategories.map((c) => c.id),
@@ -241,7 +241,6 @@ export default function AdminCategoriesPage() {
 
     setSaving(true);
     setError('');
-    const token = localStorage.getItem('admin_token');
 
     try {
       const url = editingCat ? `/api/categories/${editingCat.id}` : '/api/categories';
@@ -253,9 +252,9 @@ export default function AdminCategoriesPage() {
 
       const res = await fetch(url, {
         method,
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(payload),
       });
@@ -286,13 +285,10 @@ export default function AdminCategoriesPage() {
       return;
     }
 
-    const token = localStorage.getItem('admin_token');
     try {
       const res = await fetch(`/api/categories/${id}`, {
         method: 'DELETE',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        credentials: 'same-origin',
       });
 
       if (!res.ok) {

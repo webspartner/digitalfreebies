@@ -70,22 +70,14 @@ export default function AdminForumPage() {
   const router = useRouter();
 
   useEffect(() => {
-    const token = localStorage.getItem('admin_token');
-    if (!token) {
-      router.push('/df-admin77/login');
-      return;
-    }
     fetchSubmissions();
   }, [statusFilter]);
 
   const fetchSubmissions = async () => {
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     setLoading(true);
     try {
       const res = await fetch(`/api/admin/forum?status=${statusFilter}`, {
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'same-origin',
       });
 
       if (res.status === 401) {
@@ -111,15 +103,12 @@ export default function AdminForumPage() {
   };
 
   const handleUpdateStatus = async (id: number, newStatus: 'approved' | 'rejected' | 'pending') => {
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     try {
       const res = await fetch(`/api/admin/forum/${id}`, {
         method: 'PATCH',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ status: newStatus }),
       });
@@ -142,13 +131,10 @@ export default function AdminForumPage() {
   const handleDelete = async (id: number, title: string) => {
     if (!(await confirm(`Are you sure you want to permanently delete "${title}"?`))) return;
 
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     try {
       const res = await fetch(`/api/admin/forum/${id}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'same-origin',
       });
 
       if (res.ok) {
@@ -182,9 +168,6 @@ export default function AdminForumPage() {
       return;
     }
 
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     try {
       if (isCurrentlyBanned) {
         const params = new URLSearchParams();
@@ -196,7 +179,7 @@ export default function AdminForumPage() {
         }
         const res = await fetch(`/api/admin/forum/bans?${params.toString()}`, {
           method: 'DELETE',
-          headers: { Authorization: `Bearer ${token}` },
+          credentials: 'same-origin',
         });
         if (res.ok) {
           setMessage({ text: `Unbanned "${targetUsername}".`, type: 'success' });
@@ -208,9 +191,9 @@ export default function AdminForumPage() {
       } else {
         const res = await fetch('/api/admin/forum/bans', {
           method: 'POST',
+          credentials: 'same-origin',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({
             userId: post.user?.id || post.userId || null,
@@ -249,16 +232,13 @@ export default function AdminForumPage() {
     e.preventDefault();
     if (!editingPost) return;
 
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     setSavingEdit(true);
     try {
       const res = await fetch(`/api/admin/forum/${editingPost.id}`, {
         method: 'PATCH',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           title: editTitle,

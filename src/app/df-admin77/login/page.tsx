@@ -28,9 +28,7 @@ export default function AdminLoginPage() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.profile) {
-          if (data.token) {
-            localStorage.setItem('admin_token', data.token);
-          }
+          localStorage.removeItem('admin_token');
           localStorage.setItem(
             'admin_user',
             JSON.stringify({
@@ -86,7 +84,7 @@ export default function AdminLoginPage() {
         return;
       }
 
-      localStorage.setItem('admin_token', data.token);
+      localStorage.removeItem('admin_token');
       localStorage.setItem('admin_user', JSON.stringify(data.user));
       router.push('/df-admin77');
     } catch {

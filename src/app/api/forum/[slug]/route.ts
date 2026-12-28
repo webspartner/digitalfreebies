@@ -1,27 +1,64 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getUserFromRequest } from '@/lib/auth';
+import { getAdminFromRequest, getUserFromRequest } from '@/lib/auth';
 import { checkForumBan } from '@/lib/forumBan';
+import { validateHttpUrl } from '@/lib/urlSafety';
 
 interface RouteContext {
   params: Promise<{ slug: string }>;
 }
 
-// GET /api/forum/[slug] - Get post details and comments
+const PUBLIC_FORUM_POST_SELECT = {
+  id: true,
+  title: true,
+  slug: true,
+  dealUrl: true,
+  brand: true,
+  category: true,
+  description: true,
+  authorName: true,
+  userId: true,
+  upvotes: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+const PUBLIC_FORUM_COMMENT_SELECT = {
+  id: true,
+  postId: true,
+  authorName: true,
+  userId: true,
+  content: true,
+  createdAt: true,
+} as const;
+
+// GET /api/forum/[slug] - Get approved post details and comments (never exposing email/IP)
 export async function GET(request: NextRequest, { params }: RouteContext) {
   try {
     const { slug } = await params;
     const post = await prisma.forumPost.findUnique({
       where: { slug },
-      include: {
+      select: {
+        ...PUBLIC_FORUM_POST_SELECT,
         comments: {
           orderBy: { createdAt: 'desc' },
+          select: PUBLIC_FORUM_COMMENT_SELECT,
         },
       },
     });
 
     if (!post) {
       return NextResponse.json({ error: 'Post not found' }, { status: 404 });
+    }
+
+    if (post.status !== 'approved') {
+      const authUser = getUserFromRequest(request);
+      const authAdmin = getAdminFromRequest(request);
+      const isOwner = Boolean(authUser?.id && post.userId && authUser.id === post.userId);
+      if (!isOwner && !authAdmin) {
+        return NextResponse.json({ error: 'Post not found' }, { status: 404 });
+      }
     }
 
     return NextResponse.json(post);
@@ -58,9 +95,10 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     const { slug } = await params;
     const post = await prisma.forumPost.findUnique({
       where: { slug },
+      select: { id: true, title: true, status: true },
     });
 
-    if (!post) {
+    if (!post || post.status !== 'approved') {
       return NextResponse.json({ error: 'Post not found' }, { status: 404 });
     }
 
@@ -103,6 +141,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
         ipAddress: banStatus.ip,
         content: cleanContent,
       },
+      select: PUBLIC_FORUM_COMMENT_SELECT,
     });
 
     const { logActivity } = await import('@/lib/audit');
@@ -148,6 +187,7 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
     const { slug } = await params;
     const post = await prisma.forumPost.findUnique({
       where: { slug },
+      select: { id: true, title: true, userId: true, category: true },
     });
 
     if (!post) {
@@ -176,18 +216,10 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
     }
 
     // Validate URL protocol to prevent javascript: or data: URI injection
-    let parsedUrl: URL;
-    try {
-      parsedUrl = new URL(dealUrl.trim());
-      if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
-        return NextResponse.json(
-          { error: 'Deal URL must start with http:// or https://' },
-          { status: 400 }
-        );
-      }
-    } catch {
+    const validDealUrl = validateHttpUrl(dealUrl);
+    if (!validDealUrl) {
       return NextResponse.json(
-        { error: 'Please enter a valid Deal URL (including https://)' },
+        { error: 'Please enter a valid Deal URL starting with http:// or https://' },
         { status: 400 }
       );
     }
@@ -196,14 +228,16 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
       where: { id: post.id },
       data: {
         title: title.trim().slice(0, 160),
-        dealUrl: parsedUrl.toString(),
+        dealUrl: validDealUrl,
         brand: typeof brand === 'string' && brand.trim() ? brand.trim().slice(0, 80) : null,
         category: typeof category === 'string' && category.trim() ? category.trim().slice(0, 40) : post.category,
         description: description.trim().slice(0, 5000),
       },
-      include: {
+      select: {
+        ...PUBLIC_FORUM_POST_SELECT,
         comments: {
           orderBy: { createdAt: 'desc' },
+          select: PUBLIC_FORUM_COMMENT_SELECT,
         },
         _count: {
           select: { comments: true },
@@ -242,6 +276,7 @@ export async function DELETE(request: NextRequest, { params }: RouteContext) {
     const { slug } = await params;
     const post = await prisma.forumPost.findUnique({
       where: { slug },
+      select: { id: true, title: true, userId: true },
     });
 
     if (!post) {

@@ -240,16 +240,51 @@ interface RateLimitEntry {
 
 const rateLimitStore = new Map<string, RateLimitEntry>();
 
-export function getClientIp(request: NextRequest): string {
-  const forwarded = request.headers.get('x-forwarded-for');
-  if (forwarded) {
-    return forwarded.split(',')[0].trim();
+function normalizeClientIp(raw: string): string {
+  const cleaned = raw.trim().replace(/^::ffff:/i, '');
+  if (cleaned === '::1' || cleaned === '::ffff:127.0.0.1') {
+    return '127.0.0.1';
   }
+  return cleaned;
+}
+
+export function getClientIp(request: NextRequest): string {
+  // Prefer Cloudflare's verified client IP header (origin is restricted to Cloudflare IPs)
+  const cfIp = request.headers.get('cf-connecting-ip');
+  if (cfIp && cfIp.trim()) {
+    return normalizeClientIp(cfIp);
+  }
+  // Fallback to Nginx's $remote_addr header (never trust client-spoofable leftmost x-forwarded-for)
   const realIp = request.headers.get('x-real-ip');
-  if (realIp) {
-    return realIp.trim();
+  if (realIp && realIp.trim()) {
+    return normalizeClientIp(realIp);
   }
   return '127.0.0.1';
+}
+
+export function consumeRateLimit(
+  key: string,
+  maxRequests: number,
+  windowMs: number
+): { allowed: boolean; retryAfterSeconds: number; remaining: number } {
+  const now = Date.now();
+  const entry = rateLimitStore.get(key) || { attempts: [], lockedUntil: null };
+  entry.attempts = entry.attempts.filter((ts) => now - ts < windowMs);
+
+  if (entry.attempts.length >= maxRequests) {
+    const oldest = entry.attempts[0] ?? now;
+    const retryAfterSeconds = Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
+    rateLimitStore.set(key, entry);
+    return { allowed: false, retryAfterSeconds, remaining: 0 };
+  }
+
+  entry.attempts.push(now);
+  rateLimitStore.set(key, entry);
+  return {
+    allowed: true,
+    retryAfterSeconds: 0,
+    remaining: Math.max(0, maxRequests - entry.attempts.length),
+  };
 }
 
 export function checkRateLimit(

@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { verifyToken } from '@/lib/auth';
+import { getAdminFromRequest } from '@/lib/auth';
 import { logActivity } from '@/lib/audit';
 import { normalizeRegionsForSave } from '@/lib/regions';
 import { getPrimaryOfferUrl, sanitizeCountryUrlsForRegions } from '@/lib/countryUrls';
+import { validateCountryUrlsMap, validateHttpUrl } from '@/lib/urlSafety';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -31,9 +32,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
 // PUT /api/offers/[id]
 export async function PUT(request: NextRequest, { params }: RouteParams) {
   try {
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.replace('Bearer ', '');
-    const admin = token ? verifyToken(token) : null;
+    const admin = getAdminFromRequest(request);
     if (!admin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -56,10 +55,15 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       const effectiveRegions = normalizeRegionsForSave(
         body.regions !== undefined ? body.regions : existing?.regions
       );
-      const effectiveCountryUrls = sanitizeCountryUrlsForRegions(
+      const rawCountryUrls = sanitizeCountryUrlsForRegions(
         body.countryUrls !== undefined ? body.countryUrls : existing?.countryUrls,
         effectiveRegions
       );
+      const countryValidation = validateCountryUrlsMap(rawCountryUrls);
+      if (!countryValidation.valid) {
+        return NextResponse.json({ error: countryValidation.error }, { status: 400 });
+      }
+      const effectiveCountryUrls = countryValidation.sanitized;
 
       if (body.regions !== undefined) {
         computedRegionsJson = JSON.stringify(effectiveRegions);
@@ -73,6 +77,34 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       );
       if (primaryUrl) {
         computedOfferUrl = primaryUrl;
+      }
+    }
+
+    if (computedOfferUrl !== undefined) {
+      const validOfferUrl = validateHttpUrl(computedOfferUrl);
+      if (!validOfferUrl) {
+        return NextResponse.json(
+          { error: 'Offer URL must be a valid http:// or https:// address' },
+          { status: 400 }
+        );
+      }
+      computedOfferUrl = validOfferUrl;
+    }
+
+    let validTermsUrl: string | null | undefined = undefined;
+    if (body.termsUrl !== undefined) {
+      const rawTerms = typeof body.termsUrl === 'string' ? body.termsUrl.trim() : '';
+      if (rawTerms) {
+        const parsedTerms = validateHttpUrl(rawTerms);
+        if (!parsedTerms) {
+          return NextResponse.json(
+            { error: 'Terms URL must be a valid http:// or https:// address' },
+            { status: 400 }
+          );
+        }
+        validTermsUrl = parsedTerms;
+      } else {
+        validTermsUrl = null;
       }
     }
 
@@ -90,7 +122,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
         ...(body.logoUrl !== undefined && { logoUrl: body.logoUrl }),
         ...(computedOfferUrl !== undefined && { offerUrl: computedOfferUrl }),
         ...(computedCountryUrlsJson !== undefined && { countryUrls: computedCountryUrlsJson }),
-        ...(body.termsUrl !== undefined && { termsUrl: body.termsUrl ? body.termsUrl.trim() : null }),
+        ...(validTermsUrl !== undefined && { termsUrl: validTermsUrl }),
         ...(body.category !== undefined && { category: body.category }),
         ...(body.specialCategory !== undefined && { specialCategory: body.specialCategory }),
         ...(computedRegionsJson !== undefined && { regions: computedRegionsJson }),
@@ -140,9 +172,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 // DELETE /api/offers/[id]
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
   try {
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.replace('Bearer ', '');
-    const admin = token ? verifyToken(token) : null;
+    const admin = getAdminFromRequest(request);
     if (!admin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }

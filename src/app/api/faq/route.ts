@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { verifyToken } from '@/lib/auth';
+import { getAdminFromRequest, isFullAdmin } from '@/lib/auth';
 
 // GET /api/faq
 export async function GET() {
@@ -18,10 +18,12 @@ export async function GET() {
 // POST /api/faq
 export async function POST(request: NextRequest) {
   try {
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.replace('Bearer ', '');
-    if (!token || !verifyToken(token)) {
+    const admin = getAdminFromRequest(request);
+    if (!admin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    if (!isFullAdmin(admin)) {
+      return NextResponse.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
     }
 
     const body = await request.json();

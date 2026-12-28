@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { getAdminFromRequest } from '@/lib/auth';
+import { getAdminFromRequest, isFullAdmin } from '@/lib/auth';
 import { getActiveSmtpConfig, sendSmtpEmail } from '@/lib/mailer';
 import { logActivity } from '@/lib/audit';
 import {
@@ -10,6 +10,7 @@ import {
   syncSubscriberToPlatform,
   type MarketingProvider,
 } from '@/lib/newsletterStore';
+import { assertSafeExternalUrl, escapeHtml, validateHttpUrl } from '@/lib/urlSafety';
 
 function buildNewsletterEmailHtml(params: {
   subject: string;
@@ -19,22 +20,25 @@ function buildNewsletterEmailHtml(params: {
   ctaUrl?: string;
   fromName: string;
 }) {
+  const safeFromName = escapeHtml(params.fromName || 'DigitalFreebies.io');
+  const safeHeadline = params.headline ? escapeHtml(params.headline) : '';
   const paragraphs = params.bodyText
     .split('\n')
     .map((line) => line.trim())
     .map((line) =>
       line
-        ? `<p style="margin: 0 0 14px; font-size: 15px; line-height: 1.65; color: #374151;">${line}</p>`
+        ? `<p style="margin: 0 0 14px; font-size: 15px; line-height: 1.65; color: #374151;">${escapeHtml(line)}</p>`
         : '<br />'
     )
     .join('');
 
+  const validCtaUrl = params.ctaUrl ? validateHttpUrl(params.ctaUrl) : null;
   const ctaSection =
-    params.ctaLabel && params.ctaUrl
+    params.ctaLabel && validCtaUrl
       ? `
         <div style="text-align: center; margin: 28px 0;">
-          <a href="${params.ctaUrl}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 13px 32px; font-size: 14px; font-weight: 700; color: #ffffff; background: linear-gradient(135deg, #560981 0%, #6a0b9e 100%); border-radius: 9999px; text-decoration: none;">
-            ${params.ctaLabel} →
+          <a href="${escapeHtml(validCtaUrl)}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 13px 32px; font-size: 14px; font-weight: 700; color: #ffffff; background: linear-gradient(135deg, #560981 0%, #6a0b9e 100%); border-radius: 9999px; text-decoration: none;">
+            ${escapeHtml(params.ctaLabel)} →
           </a>
         </div>
       `
@@ -43,13 +47,13 @@ function buildNewsletterEmailHtml(params: {
   return `
     <div style="font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e7eb; border-radius: 14px; overflow: hidden;">
       <div style="background: linear-gradient(135deg, #560981 0%, #6a0b9e 100%); padding: 26px 32px; color: #ffffff;">
-        <div style="font-size: 21px; font-weight: 800; letter-spacing: -0.3px;">${params.fromName || 'DigitalFreebies.io'}</div>
+        <div style="font-size: 21px; font-weight: 800; letter-spacing: -0.3px;">${safeFromName}</div>
         <div style="font-size: 13px; opacity: 0.9; margin-top: 4px;">Handpicked Digital Freebies, Trials & Exclusive Deals</div>
       </div>
       <div style="padding: 32px; color: #1f2937;">
         ${
-          params.headline
-            ? `<h1 style="margin: 0 0 16px; font-size: 22px; font-weight: 800; color: #111827; line-height: 1.3;">${params.headline}</h1>`
+          safeHeadline
+            ? `<h1 style="margin: 0 0 16px; font-size: 22px; font-weight: 800; color: #111827; line-height: 1.3;">${safeHeadline}</h1>`
             : ''
         }
         ${paragraphs}
@@ -70,6 +74,9 @@ export async function GET(request: NextRequest) {
     if (!admin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    if (!isFullAdmin(admin)) {
+      return NextResponse.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
+    }
 
     const [store, smtpConfig] = await Promise.all([
       getNewsletterStore(),
@@ -79,7 +86,11 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         subscribers: store.subscribers,
-        platform: store.platform,
+        platform: {
+          ...store.platform,
+          apiKey: store.platform.apiKey ? '••••••••' : '',
+          hasApiKey: Boolean(store.platform.apiKey),
+        },
         campaigns: store.campaigns,
         smtpConfigured: smtpConfig.configured,
         smtpHost: smtpConfig.host,
@@ -99,6 +110,9 @@ export async function POST(request: NextRequest) {
     const admin = getAdminFromRequest(request);
     if (!admin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    if (!isFullAdmin(admin)) {
+      return NextResponse.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
     }
 
     const body = await request.json();
@@ -275,15 +289,17 @@ export async function POST(request: NextRequest) {
       let smtpConfigured = true;
       let lastError = '';
 
-      // If custom webhook is selected and enabled, also trigger webhook broadcast
+      // If custom webhook is selected and enabled, also trigger webhook broadcast (SSRF-safe)
       if (
         store.platform.enabled &&
         store.platform.provider === 'custom_webhook' &&
         store.platform.webhookUrl.trim()
       ) {
         try {
-          const whRes = await fetch(store.platform.webhookUrl.trim(), {
+          const safeWebhookUrl = await assertSafeExternalUrl(store.platform.webhookUrl.trim());
+          const whRes = await fetch(safeWebhookUrl.toString(), {
             method: 'POST',
+            redirect: 'manual',
             headers: {
               'Content-Type': 'application/json',
               ...(store.platform.apiKey.trim()
@@ -393,6 +409,9 @@ export async function PUT(request: NextRequest) {
     if (!admin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    if (!isFullAdmin(admin)) {
+      return NextResponse.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
+    }
 
     const body = await request.json();
     const store = await getNewsletterStore();
@@ -411,10 +430,31 @@ export async function PUT(request: NextRequest) {
       ? body.provider
       : store.platform.provider;
 
+    const rawWebhookUrl =
+      typeof body.webhookUrl === 'string'
+        ? body.webhookUrl.trim()
+        : store.platform.webhookUrl;
+    if (rawWebhookUrl) {
+      try {
+        await assertSafeExternalUrl(rawWebhookUrl);
+      } catch (err) {
+        return NextResponse.json(
+          { error: err instanceof Error ? err.message : 'Invalid webhook URL' },
+          { status: 400 }
+        );
+      }
+    }
+
+    const incomingApiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
+    const nextApiKey =
+      incomingApiKey && !incomingApiKey.startsWith('••••')
+        ? incomingApiKey
+        : store.platform.apiKey;
+
     store.platform = {
       provider,
       enabled: body.enabled !== undefined ? Boolean(body.enabled) : store.platform.enabled,
-      apiKey: typeof body.apiKey === 'string' ? body.apiKey.trim() : store.platform.apiKey,
+      apiKey: nextApiKey,
       audienceOrListId:
         typeof body.audienceOrListId === 'string'
           ? body.audienceOrListId.trim()
@@ -423,10 +463,7 @@ export async function PUT(request: NextRequest) {
         typeof body.serverPrefix === 'string'
           ? body.serverPrefix.trim()
           : store.platform.serverPrefix,
-      webhookUrl:
-        typeof body.webhookUrl === 'string'
-          ? body.webhookUrl.trim()
-          : store.platform.webhookUrl,
+      webhookUrl: rawWebhookUrl,
       autoSyncNewSubscribers:
         body.autoSyncNewSubscribers !== undefined
           ? Boolean(body.autoSyncNewSubscribers)
@@ -459,7 +496,11 @@ export async function PUT(request: NextRequest) {
 
     return NextResponse.json({
       message: 'Email marketing platform settings saved successfully!',
-      platform: store.platform,
+      platform: {
+        ...store.platform,
+        apiKey: store.platform.apiKey ? '••••••••' : '',
+        hasApiKey: Boolean(store.platform.apiKey),
+      },
     });
   } catch (error) {
     console.error('Error saving marketing platform settings:', error);
@@ -476,6 +517,9 @@ export async function DELETE(request: NextRequest) {
     const admin = getAdminFromRequest(request);
     if (!admin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    if (!isFullAdmin(admin)) {
+      return NextResponse.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
     }
 
     const { searchParams } = new URL(request.url);

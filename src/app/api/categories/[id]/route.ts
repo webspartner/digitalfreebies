@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { verifyToken } from '@/lib/auth';
+import { getAdminFromRequest, isFullAdmin } from '@/lib/auth';
 import { createSlug } from '@/lib/utils';
 
 interface RouteParams {
@@ -29,11 +29,12 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
 // PUT /api/categories/[id]
 export async function PUT(request: NextRequest, { params }: RouteParams) {
   try {
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.replace('Bearer ', '');
-    const admin = token ? verifyToken(token) : null;
+    const admin = getAdminFromRequest(request);
     if (!admin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    if (!isFullAdmin(admin)) {
+      return NextResponse.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
     }
 
     const { id } = await params;
@@ -91,11 +92,12 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 // DELETE /api/categories/[id]
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
   try {
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.replace('Bearer ', '');
-    const admin = token ? verifyToken(token) : null;
+    const admin = getAdminFromRequest(request);
     if (!admin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    if (!isFullAdmin(admin)) {
+      return NextResponse.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
     }
 
     const { id } = await params;

@@ -3,6 +3,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { getAdminFromRequest } from '@/lib/auth';
 import { logActivity } from '@/lib/audit';
+import { detectImageMagicBytes } from '@/lib/urlSafety';
 
 const ALLOWED_FOLDERS = new Set([
   'assets',
@@ -88,9 +89,20 @@ export async function POST(request: NextRequest) {
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
 
+    // 5. Verify actual file magic bytes (blocks spoofed extensions / HTML/SVG/script uploads)
+    const detected = detectImageMagicBytes(buffer);
+    if (!detected) {
+      return NextResponse.json(
+        { error: 'File contents do not match a valid image format (PNG, JPG, GIF, WEBP, AVIF, ICO)' },
+        { status: 400 }
+      );
+    }
+
     const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
     const nameWithoutExt = sanitizedOriginal.substring(0, dotIndex).slice(0, 80);
-    const finalFilename = `${nameWithoutExt}-${uniqueSuffix}${ext}`;
+    const verifiedExt =
+      detected.ext === '.jpg' && (ext === '.jpg' || ext === '.jpeg') ? ext : detected.ext;
+    const finalFilename = `${nameWithoutExt}-${uniqueSuffix}${verifiedExt}`;
 
     const baseImagesDir = path.resolve(process.cwd(), 'public', 'images');
     const uploadDir = path.resolve(baseImagesDir, folder);

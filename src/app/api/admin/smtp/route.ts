@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { getAdminFromRequest, isFullAdmin, verifyPassword } from '@/lib/auth';
 import { getActiveSmtpConfig, sendSmtpEmail } from '@/lib/mailer';
 import { logActivity } from '@/lib/audit';
+import { escapeHtml } from '@/lib/urlSafety';
 
 // GET /api/admin/smtp - Get current SMTP configuration (masks password)
 export async function GET(request: NextRequest) {
@@ -151,6 +152,9 @@ export async function POST(request: NextRequest) {
     if (!admin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    if (!isFullAdmin(admin)) {
+      return NextResponse.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
+    }
 
     const body = await request.json();
     const { testEmail } = body;
@@ -165,7 +169,7 @@ export async function POST(request: NextRequest) {
       text: `Hello ${admin.username},\n\nYour SMTP configuration on DigitalFreebies.io is working properly! User registration verification and forgot-password emails will be delivered through this server.`,
       html: `<div style="font-family: sans-serif; padding: 24px; border: 1px solid #e5e7eb; border-radius: 12px; max-width: 520px;">
         <h2 style="color: #6a0b9e; margin-top: 0;">SMTP Connection Successful</h2>
-        <p>Hello <strong>${admin.username}</strong>,</p>
+        <p>Hello <strong>${escapeHtml(admin.username)}</strong>,</p>
         <p>Your SMTP email server is configured and delivering messages for DigitalFreebies.io (User Registration &amp; Forgot Password).</p>
       </div>`,
     });

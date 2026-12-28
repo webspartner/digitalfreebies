@@ -91,11 +91,13 @@ export default function AdminSettingsPage() {
   const [cfEnabled, setCfEnabled] = useState(false);
   const [cfTunnelName, setCfTunnelName] = useState('digitalfreebies-tunnel');
   const [cfTunnelToken, setCfTunnelToken] = useState('');
+  const [cfHasTunnelToken, setCfHasTunnelToken] = useState(false);
   const [showCfToken, setShowCfToken] = useState(false);
   const [cfPublicHostname, setCfPublicHostname] = useState('https://digitalfreebies.io');
   const [cfLocalServiceUrl, setCfLocalServiceUrl] = useState('http://localhost:3000');
   const [cfTurnstileSiteKey, setCfTurnstileSiteKey] = useState('');
   const [cfTurnstileSecretKey, setCfTurnstileSecretKey] = useState('');
+  const [cfHasTurnstileSecret, setCfHasTurnstileSecret] = useState(false);
   const [showCfTurnstileSecret, setShowCfTurnstileSecret] = useState(false);
   const [savingCf, setSavingCf] = useState(false);
   const [savingTurnstile, setSavingTurnstile] = useState(false);
@@ -107,6 +109,7 @@ export default function AdminSettingsPage() {
   const [googleAdsenseClientId, setGoogleAdsenseClientId] = useState('');
   const [googleOauthClientId, setGoogleOauthClientId] = useState('');
   const [geminiApiKey, setGeminiApiKey] = useState('');
+  const [hasGeminiApiKey, setHasGeminiApiKey] = useState(false);
   const [showGeminiApiKey, setShowGeminiApiKey] = useState(false);
   const [savingGemini, setSavingGemini] = useState(false);
   const [savingGoogleServices, setSavingGoogleServices] = useState(false);
@@ -129,21 +132,16 @@ export default function AdminSettingsPage() {
   const [downloadingBackup, setDownloadingBackup] = useState(false);
 
   useEffect(() => {
-    const token = localStorage.getItem('admin_token');
-    if (!token) {
-      router.push('/df-admin77/login');
-      return;
-    }
-    loadAllSettings(token);
+    loadAllSettings();
   }, [router]);
 
-  const loadAllSettings = async (token: string) => {
+  const loadAllSettings = async () => {
     setLoading(true);
     try {
       const [smtpRes, gaRes, techRes] = await Promise.all([
-        fetch('/api/admin/smtp', { headers: { Authorization: `Bearer ${token}` } }),
-        fetch('/api/admin/analytics?days=7', { headers: { Authorization: `Bearer ${token}` } }),
-        fetch('/api/admin/settings', { headers: { Authorization: `Bearer ${token}` } }),
+        fetch('/api/admin/smtp', { credentials: 'same-origin' }),
+        fetch('/api/admin/analytics?days=7', { credentials: 'same-origin' }),
+        fetch('/api/admin/settings', { credentials: 'same-origin' }),
       ]);
 
       if (smtpRes.status === 401 || gaRes.status === 401 || techRes.status === 401) {
@@ -194,18 +192,21 @@ export default function AdminSettingsPage() {
         if (t.cloudflare) {
           setCfEnabled(Boolean(t.cloudflare.enabled));
           setCfTunnelName(t.cloudflare.tunnelName || 'digitalfreebies-tunnel');
-          setCfTunnelToken(t.cloudflare.tunnelToken || '');
+          setCfTunnelToken('');
+          setCfHasTunnelToken(Boolean(t.cloudflare.hasTunnelToken));
           setCfPublicHostname(t.cloudflare.publicHostname || 'https://digitalfreebies.io');
           setCfLocalServiceUrl(t.cloudflare.localServiceUrl || 'http://localhost:3000');
           setCfTurnstileSiteKey(t.cloudflare.turnstileSiteKey || '');
-          setCfTurnstileSecretKey(t.cloudflare.turnstileSecretKey || '');
+          setCfTurnstileSecretKey('');
+          setCfHasTurnstileSecret(Boolean(t.cloudflare.hasTurnstileSecretKey));
         }
         if (t.google) {
           setGoogleSiteVerification(t.google.siteVerification || '');
           setGoogleTagManagerId(t.google.tagManagerId || '');
           setGoogleAdsenseClientId(t.google.adsenseClientId || '');
           setGoogleOauthClientId(t.google.oauthClientId || '');
-          setGeminiApiKey(t.google.geminiApiKey || '');
+          setGeminiApiKey('');
+          setHasGeminiApiKey(Boolean(t.google.hasGeminiApiKey));
         }
         if (Array.isArray(t.customApis)) {
           setCustomApis(t.customApis);
@@ -229,16 +230,13 @@ export default function AdminSettingsPage() {
     );
     if (!adminPassword) return;
 
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     setSavingSeo(true);
     try {
       const res = await fetch('/api/admin/settings', {
         method: 'PUT',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           adminPassword,
@@ -277,16 +275,13 @@ export default function AdminSettingsPage() {
     );
     if (!adminPassword) return;
 
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     setSavingServerFiles(true);
     try {
       const res = await fetch('/api/admin/settings', {
         method: 'PUT',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           adminPassword,
@@ -330,16 +325,13 @@ export default function AdminSettingsPage() {
     );
     if (!adminPassword) return;
 
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     setSavingSmtp(true);
     try {
       const res = await fetch('/api/admin/smtp', {
         method: 'PUT',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           adminPassword,
@@ -372,8 +364,6 @@ export default function AdminSettingsPage() {
   const handleTestSmtp = async () => {
     setError('');
     setSuccess('');
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
 
     const targetEmail = testRecipientEmail.trim();
     if (!targetEmail) {
@@ -385,9 +375,9 @@ export default function AdminSettingsPage() {
     try {
       const res = await fetch('/api/admin/smtp', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ testEmail: targetEmail }),
       });
@@ -427,16 +417,13 @@ export default function AdminSettingsPage() {
     );
     if (!adminPassword) return;
 
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     setSavingGa(true);
     try {
       const res = await fetch('/api/admin/analytics', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           adminPassword,
@@ -452,7 +439,7 @@ export default function AdminSettingsPage() {
       }
       setGaServiceAccountJson('');
       setSuccess('Google Analytics (GA4) settings saved successfully.');
-      loadAllSettings(token);
+      loadAllSettings();
     } catch {
       setError('Network error saving Google Analytics settings');
     } finally {
@@ -468,15 +455,13 @@ export default function AdminSettingsPage() {
     if (!adminPassword) return;
     setError('');
     setSuccess('');
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
 
     try {
       const res = await fetch('/api/admin/analytics', {
         method: 'DELETE',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ adminPassword }),
       });
@@ -504,16 +489,14 @@ export default function AdminSettingsPage() {
     );
     if (!adminPassword) return;
 
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     setSavingTurnstile(true);
     try {
+      const clearTurnstile = !cfTurnstileSiteKey.trim() && !cfTurnstileSecretKey.trim();
       const res = await fetch('/api/admin/settings', {
         method: 'PUT',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           adminPassword,
@@ -525,6 +508,7 @@ export default function AdminSettingsPage() {
             localServiceUrl: cfLocalServiceUrl.trim(),
             turnstileSiteKey: cfTurnstileSiteKey.trim(),
             turnstileSecretKey: cfTurnstileSecretKey.trim(),
+            clearTurnstileSecretKey: clearTurnstile,
           },
         }),
       });
@@ -533,7 +517,10 @@ export default function AdminSettingsPage() {
         setError(data.error || 'Failed to save Cloudflare Turnstile settings');
         return;
       }
-      const isTurnstileActive = Boolean(cfTurnstileSiteKey.trim() && cfTurnstileSecretKey.trim());
+      const nextHasSecret = Boolean(data.settings?.cloudflare?.hasTurnstileSecretKey);
+      setCfHasTurnstileSecret(nextHasSecret);
+      setCfTurnstileSecretKey('');
+      const isTurnstileActive = Boolean(cfTurnstileSiteKey.trim() && nextHasSecret);
       setSuccess(
         isTurnstileActive
           ? 'Cloudflare Turnstile keys saved. Turnstile is now active on Registration, Forum Login, and Admin Login.'
@@ -555,16 +542,13 @@ export default function AdminSettingsPage() {
     );
     if (!adminPassword) return;
 
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     setSavingCf(true);
     try {
       const res = await fetch('/api/admin/settings', {
         method: 'PUT',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           adminPassword,
@@ -584,6 +568,10 @@ export default function AdminSettingsPage() {
         setError(data.error || 'Failed to save Cloudflare Tunnel settings');
         return;
       }
+      if (data.settings?.cloudflare?.hasTunnelToken !== undefined) {
+        setCfHasTunnelToken(Boolean(data.settings.cloudflare.hasTunnelToken));
+      }
+      setCfTunnelToken('');
       setSuccess('Cloudflare Tunnel configuration saved.');
     } catch {
       setError('Network error saving Cloudflare Tunnel settings');
@@ -619,16 +607,14 @@ export default function AdminSettingsPage() {
     e.preventDefault();
     setError('');
     setSuccess('');
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
 
     setSavingGemini(true);
     try {
       const res = await fetch('/api/admin/gemini-freebie', {
         method: 'PUT',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ apiKey: geminiApiKey.trim() }),
       });
@@ -637,6 +623,8 @@ export default function AdminSettingsPage() {
         setError(data.error || 'Failed to save Gemini API Key');
         return;
       }
+      setHasGeminiApiKey(Boolean(data.configured));
+      setGeminiApiKey('');
       setSuccess(data.message || 'Google Gemini API Key saved successfully.');
     } catch {
       setError('Network error saving Gemini API Key');
@@ -655,16 +643,13 @@ export default function AdminSettingsPage() {
     );
     if (!adminPassword) return;
 
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     setSavingGoogleServices(true);
     try {
       const res = await fetch('/api/admin/settings', {
         method: 'PUT',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           adminPassword,
@@ -682,6 +667,10 @@ export default function AdminSettingsPage() {
         setError(data.error || 'Failed to save Google integration settings');
         return;
       }
+      if (data.settings?.google?.hasGeminiApiKey !== undefined) {
+        setHasGeminiApiKey(Boolean(data.settings.google.hasGeminiApiKey));
+      }
+      setGeminiApiKey('');
       setSuccess('Google integration settings saved.');
     } catch {
       setError('Network error saving Google integration settings');
@@ -705,9 +694,6 @@ export default function AdminSettingsPage() {
     );
     if (!adminPassword) return;
 
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     const entry: CustomApiEntry = {
       id: `${Date.now()}`,
       name: newApiName.trim(),
@@ -722,15 +708,15 @@ export default function AdminSettingsPage() {
     try {
       const res = await fetch('/api/admin/settings', {
         method: 'PUT',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ adminPassword, customApis: nextList }),
       });
       const data = await res.json();
       if (res.ok) {
-        setCustomApis(nextList);
+        setCustomApis(Array.isArray(data.settings?.customApis) ? data.settings.customApis : nextList);
         setNewApiName('');
         setNewApiEnvKey('');
         setNewApiValue('');
@@ -752,22 +738,20 @@ export default function AdminSettingsPage() {
       { title: 'Confirm Remove API Key', confirmText: 'Remove Key', danger: true }
     );
     if (!adminPassword) return;
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
 
     const nextList = customApis.filter((item) => item.id !== entry.id);
     try {
       const res = await fetch('/api/admin/settings', {
         method: 'PUT',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ adminPassword, customApis: nextList }),
       });
       const data = await res.json();
       if (res.ok) {
-        setCustomApis(nextList);
+        setCustomApis(Array.isArray(data.settings?.customApis) ? data.settings.customApis : nextList);
         setSuccess(`Removed API key "${entry.name}".`);
       } else {
         setError(data.error || 'Failed to remove API key');
@@ -793,19 +777,13 @@ export default function AdminSettingsPage() {
       return;
     }
 
-    const token = localStorage.getItem('admin_token');
-    if (!token) {
-      router.push('/df-admin77/login');
-      return;
-    }
-
     setDownloadingBackup(true);
     try {
       const res = await fetch('/api/admin/backup', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           adminPassword: backupPassword,
@@ -860,8 +838,10 @@ export default function AdminSettingsPage() {
     );
   }
 
-  const cfIsConfigured = Boolean(cfTunnelToken.trim());
-  const turnstileIsConfigured = Boolean(cfTurnstileSiteKey.trim() && cfTurnstileSecretKey.trim());
+  const cfIsConfigured = Boolean(cfHasTunnelToken || cfTunnelToken.trim());
+  const turnstileIsConfigured = Boolean(
+    cfTurnstileSiteKey.trim() && (cfHasTurnstileSecret || cfTurnstileSecretKey.trim())
+  );
 
   return (
     <div className={styles.adminLayout}>
@@ -1320,13 +1300,13 @@ export default function AdminSettingsPage() {
                   fontWeight: 700,
                   padding: '4px 10px',
                   borderRadius: '9999px',
-                  background: geminiApiKey.trim()
+                  background: hasGeminiApiKey || geminiApiKey.trim()
                     ? 'rgba(34, 197, 94, 0.14)'
                     : 'rgba(245, 158, 11, 0.14)',
-                  color: geminiApiKey.trim() ? '#15803d' : '#b45309',
+                  color: hasGeminiApiKey || geminiApiKey.trim() ? '#15803d' : '#b45309',
                 }}
               >
-                {geminiApiKey.trim() ? 'API Key Configured' : 'Not Configured'}
+                {hasGeminiApiKey || geminiApiKey.trim() ? 'API Key Configured' : 'Not Configured'}
               </span>
             </div>
             <p style={{ fontSize: '13px', color: 'var(--color-gray-500)', marginBottom: '18px', lineHeight: 1.5 }}>
@@ -1343,7 +1323,11 @@ export default function AdminSettingsPage() {
                       className={styles.formInput}
                       value={geminiApiKey}
                       onChange={(e) => setGeminiApiKey(e.target.value)}
-                      placeholder="Paste your Gemini API Key (e.g. AIzaSy...)"
+                      placeholder={
+                        hasGeminiApiKey
+                          ? 'Saved securely on server — enter a new key to replace'
+                          : 'Paste your Gemini API Key (e.g. AIzaSy...)'
+                      }
                     />
                     <button
                       type="button"
@@ -1702,7 +1686,11 @@ export default function AdminSettingsPage() {
                         className={styles.formInput}
                         value={cfTurnstileSecretKey}
                         onChange={(e) => setCfTurnstileSecretKey(e.target.value)}
-                        placeholder="0x4AAAAAA... (Leave empty to disable Turnstile)"
+                        placeholder={
+                          cfHasTurnstileSecret
+                            ? 'Saved securely — leave blank to keep current secret'
+                            : '0x4AAAAAA... (Leave empty to disable Turnstile)'
+                        }
                         autoComplete="off"
                       />
                       <button
@@ -1815,7 +1803,11 @@ export default function AdminSettingsPage() {
                       className={styles.formInput}
                       value={cfTunnelToken}
                       onChange={(e) => setCfTunnelToken(e.target.value)}
-                      placeholder="eyJhIjoi... (Paste token from Cloudflare Zero Trust > Networks > Tunnels)"
+                      placeholder={
+                        cfHasTunnelToken
+                          ? 'Saved securely — leave blank to keep current token'
+                          : 'eyJhIjoi... (Paste token from Cloudflare Zero Trust > Networks > Tunnels)'
+                      }
                       autoComplete="off"
                     />
                     <button
@@ -2077,7 +2069,11 @@ export default function AdminSettingsPage() {
                         className={styles.formInput}
                         value={geminiApiKey}
                         onChange={(e) => setGeminiApiKey(e.target.value)}
-                        placeholder="AIzaSy..."
+                        placeholder={
+                          hasGeminiApiKey
+                            ? 'Saved securely — leave blank to keep current key'
+                            : 'AIzaSy...'
+                        }
                       />
                       <button
                         type="button"

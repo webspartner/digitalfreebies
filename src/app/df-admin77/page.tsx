@@ -79,21 +79,22 @@ export default function AdminDashboard() {
   }, [recentOffers, sortField, sortDir]);
 
   useEffect(() => {
-    const token = localStorage.getItem('admin_token');
-    if (!token) {
-      router.push('/df-admin77/login');
-      return;
-    }
-    fetchData(token);
+    fetchData();
   }, [router]);
 
-  const fetchData = async (token: string) => {
+  const fetchData = async () => {
     try {
       const [offersRes, notWorkingRes, analyticsRes] = await Promise.all([
-        fetch('/api/offers?limit=500&all=true', { headers: { 'Authorization': `Bearer ${token}` } }),
-        fetch('/api/admin/not-working', { headers: { 'Authorization': `Bearer ${token}` } }),
-        fetch('/api/admin/analytics?days=30', { headers: { 'Authorization': `Bearer ${token}` } }),
+        fetch('/api/offers?limit=500&all=true', { credentials: 'same-origin' }),
+        fetch('/api/admin/not-working', { credentials: 'same-origin' }),
+        fetch('/api/admin/analytics?days=30', { credentials: 'same-origin' }),
       ]);
+
+      if (notWorkingRes.status === 401 || analyticsRes.status === 401) {
+        localStorage.removeItem('admin_user');
+        router.push('/df-admin77/login');
+        return;
+      }
 
       const offersData = await offersRes.json();
       const notWorkingData = notWorkingRes.ok ? await notWorkingRes.json() : { offers: [], totalReports: 0 };
@@ -118,15 +119,17 @@ export default function AdminDashboard() {
   };
 
   const handleClearReports = async (offerId: number) => {
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
     try {
       const res = await fetch(`/api/offers/${offerId}/report`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'same-origin',
       });
+      if (res.status === 401) {
+        router.push('/df-admin77/login');
+        return;
+      }
       if (res.ok) {
-        fetchData(token);
+        fetchData();
       }
     } catch (error) {
       console.error('Error clearing reports:', error);

@@ -28,12 +28,18 @@ export async function GET(
   try {
     const data = await fs.readFile(filePath);
     const ext = path.extname(filePath).toLowerCase();
-    return new NextResponse(new Uint8Array(data), {
-      headers: {
-        'Content-Type': MIME_MAP[ext] || 'application/octet-stream',
-        'Cache-Control': 'public, max-age=31536000, immutable',
-      },
-    });
+    const headers: Record<string, string> = {
+      'Content-Type': MIME_MAP[ext] || 'application/octet-stream',
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      'X-Content-Type-Options': 'nosniff',
+    };
+
+    // Sandbox SVG files so any embedded script cannot execute on our origin
+    if (ext === '.svg') {
+      headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+    }
+
+    return new NextResponse(new Uint8Array(data), { headers });
   } catch {
     return new NextResponse('Not found', { status: 404 });
   }

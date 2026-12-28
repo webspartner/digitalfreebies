@@ -43,9 +43,8 @@ export default function AdminImageUpload({ value, onChange, folder, label, place
     setShowMediaModal(true);
     setLoadingMedia(true);
     try {
-      const token = localStorage.getItem('admin_token');
       const res = await fetch('/api/media', {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: 'same-origin',
       });
       if (res.ok) {
         const data: MediaFile[] = await res.json();
@@ -70,10 +69,9 @@ export default function AdminImageUpload({ value, onChange, folder, label, place
     formData.append('folder', folder);
 
     try {
-      const token = localStorage.getItem('admin_token');
       const res = await fetch('/api/upload', {
         method: 'POST',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: 'same-origin',
         body: formData,
       });
       const data = await res.json();

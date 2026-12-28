@@ -101,19 +101,12 @@ export default function FeaturedTrendingAdminPage() {
   const [saveError, setSaveError] = useState('');
 
   const loadOffers = useCallback(async () => {
-    const token = localStorage.getItem('admin_token');
-    if (!token) {
-      router.push('/df-admin77/login');
-      return;
-    }
-
     setLoading(true);
     try {
       const res = await fetch('/api/admin/placements', {
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'same-origin',
       });
       if (res.status === 401) {
-        localStorage.removeItem('admin_token');
         localStorage.removeItem('admin_user');
         router.push('/df-admin77/login');
         return;
@@ -146,21 +139,15 @@ export default function FeaturedTrendingAdminPage() {
     removedIds: number[],
     previousOffers: PlacementOffer[]
   ) => {
-    const token = localStorage.getItem('admin_token');
-    if (!token) {
-      router.push('/df-admin77/login');
-      return;
-    }
-
     setSaveState('saving');
     setSaveError('');
 
     try {
       const res = await fetch('/api/admin/placements', {
         method: 'PUT',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           section: sectionKey,
@@ -170,7 +157,6 @@ export default function FeaturedTrendingAdminPage() {
       });
 
       if (res.status === 401) {
-        localStorage.removeItem('admin_token');
         localStorage.removeItem('admin_user');
         await alert('Your session has expired. Please log in again.');
         router.push('/df-admin77/login');

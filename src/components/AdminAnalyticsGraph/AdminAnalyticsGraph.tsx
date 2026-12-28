@@ -29,7 +29,7 @@ interface AnalyticsResponse {
 }
 
 export default function AdminAnalyticsGraph() {
-  const { confirm } = useDialog();
+  const { promptPassword } = useDialog();
   const [days, setDays] = useState<1 | 7 | 14 | 30>(14);
   const [metric, setMetric] = useState<'users' | 'pageViews' | 'sessions'>('users');
   const [data, setData] = useState<AnalyticsResponse | null>(null);
@@ -47,12 +47,10 @@ export default function AdminAnalyticsGraph() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const fetchAnalytics = useCallback(async (selectedDays: number) => {
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
     setLoading(true);
     try {
       const res = await fetch(`/api/admin/analytics?days=${selectedDays}`, {
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'same-origin',
       });
       if (res.ok) {
         const json: AnalyticsResponse = await res.json();
@@ -89,17 +87,22 @@ export default function AdminAnalyticsGraph() {
     e.preventDefault();
     setFormError('');
     setFormSuccess('');
-    setSaving(true);
 
-    const token = localStorage.getItem('admin_token');
+    const adminPassword = await promptPassword(
+      'Enter your current admin password to save Google Analytics settings.'
+    );
+    if (!adminPassword) return;
+
+    setSaving(true);
     try {
       const res = await fetch('/api/admin/analytics', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
+          adminPassword,
           measurementId,
           propertyId,
           serviceAccountJson,
@@ -122,13 +125,23 @@ export default function AdminAnalyticsGraph() {
   };
 
   const handleDisconnect = async () => {
-    if (!(await confirm('Disconnect Google Analytics from the dashboard?'))) return;
-    const token = localStorage.getItem('admin_token');
+    const adminPassword = await promptPassword(
+      'Disconnect Google Analytics from the dashboard? Enter your current admin password to confirm.',
+      { title: 'Disconnect Google Analytics', confirmText: 'Disconnect', danger: true }
+    );
+    if (!adminPassword) return;
     try {
-      await fetch('/api/admin/analytics', {
+      const res = await fetch('/api/admin/analytics', {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ adminPassword }),
       });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        setFormError(errData.error || 'Failed to disconnect Google Analytics');
+        return;
+      }
       setServiceAccountJson('');
       setShowConfigForm(false);
       fetchAnalytics(days);

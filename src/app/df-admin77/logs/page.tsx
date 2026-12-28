@@ -64,12 +64,6 @@ export default function AdminLogsPage() {
   const router = useRouter();
 
   const fetchLogs = useCallback(async () => {
-    const token = localStorage.getItem('admin_token');
-    if (!token) {
-      router.push('/df-admin77/login');
-      return;
-    }
-
     setLoading(true);
     try {
       const params = new URLSearchParams({
@@ -83,7 +77,6 @@ export default function AdminLogsPage() {
       }
 
       const res = await fetch(`/api/admin/logs?${params.toString()}`, {
-        headers: { Authorization: `Bearer ${token}` },
         credentials: 'same-origin',
       });
 
@@ -111,13 +104,11 @@ export default function AdminLogsPage() {
 
   const handlePruneOldLogs = async () => {
     if (!(await confirm('Remove activity logs older than 30 days?'))) return;
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
 
     try {
       const res = await fetch('/api/admin/logs?mode=older', {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'same-origin',
       });
       if (res.ok) {
         setMessage({ text: 'Logs older than 30 days pruned successfully.', type: 'success' });

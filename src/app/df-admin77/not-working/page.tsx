@@ -36,22 +36,14 @@ export default function AdminNotWorkingPage() {
   const router = useRouter();
 
   useEffect(() => {
-    const token = localStorage.getItem('admin_token');
-    if (!token) {
-      router.push('/df-admin77/login');
-      return;
-    }
-    fetchReportedOffers(token);
+    fetchReportedOffers();
   }, [router]);
 
-  const fetchReportedOffers = async (token?: string) => {
-    const authToken = token || localStorage.getItem('admin_token');
-    if (!authToken) return;
-
+  const fetchReportedOffers = async () => {
     setLoading(true);
     try {
       const res = await fetch('/api/admin/not-working', {
-        headers: { Authorization: `Bearer ${authToken}` },
+        credentials: 'same-origin',
       });
 
       if (res.status === 401) {
@@ -72,18 +64,15 @@ export default function AdminNotWorkingPage() {
   };
 
   const handleClearReports = async (offerId: number, title: string) => {
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     try {
       const res = await fetch(`/api/offers/${offerId}/report`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'same-origin',
       });
 
       if (res.ok) {
         setMessage({ text: `Cleared "Not Working" reports for "${title}".`, type: 'success' });
-        fetchReportedOffers(token);
+        fetchReportedOffers();
       } else {
         setMessage({ text: 'Failed to clear reports.', type: 'error' });
       }
@@ -93,15 +82,12 @@ export default function AdminNotWorkingPage() {
   };
 
   const handleToggleActive = async (offerId: number, isActive: boolean) => {
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     try {
       const res = await fetch(`/api/offers/${offerId}`, {
         method: 'PUT',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ isActive: !isActive }),
       });

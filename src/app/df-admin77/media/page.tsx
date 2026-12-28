@@ -28,18 +28,19 @@ export default function MediaPage() {
   const router = useRouter();
 
   useEffect(() => {
-    const token = localStorage.getItem('admin_token');
-    if (!token) { router.push('/df-admin77/login'); return; }
     fetchMedia();
   }, [router]);
 
   const fetchMedia = async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem('admin_token');
       const res = await fetch('/api/media', {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: 'same-origin',
       });
+      if (res.status === 401) {
+        router.push('/df-admin77/login');
+        return;
+      }
       if (res.ok) {
         setFiles(await res.json());
       }
@@ -56,10 +57,9 @@ export default function MediaPage() {
     }
     
     try {
-      const token = localStorage.getItem('admin_token');
       const res = await fetch(`/api/media?path=${encodeURIComponent(path)}`, {
         method: 'DELETE',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: 'same-origin',
       });
       if (res.ok) {
         fetchMedia();
@@ -86,10 +86,9 @@ export default function MediaPage() {
     formData.append('folder', selectedFolder);
 
     try {
-      const token = localStorage.getItem('admin_token');
       const res = await fetch('/api/upload', {
         method: 'POST',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: 'same-origin',
         body: formData,
       });
       if (res.ok) {

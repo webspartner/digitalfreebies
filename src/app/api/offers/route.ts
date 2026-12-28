@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { verifyToken } from '@/lib/auth';
+import { getAdminFromRequest } from '@/lib/auth';
 import { createSlug } from '@/lib/utils';
 import { RESERVED_ROOT_SLUGS } from '@/lib/categoryUrls';
 import { isValidRegion, normalizeRegionsForSave, offerMatchesRegion } from '@/lib/regions';
 import { getPrimaryOfferUrl, sanitizeCountryUrlsForRegions } from '@/lib/countryUrls';
+import { validateCountryUrlsMap, validateHttpUrl } from '@/lib/urlSafety';
 
 // GET /api/offers - List offers with filters
 export async function GET(request: NextRequest) {
@@ -93,12 +94,10 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// POST /api/offers - Create new offer (admin only)
+// POST /api/offers - Create new offer (admin/moderator)
 export async function POST(request: NextRequest) {
   try {
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.replace('Bearer ', '');
-    const admin = token ? verifyToken(token) : null;
+    const admin = getAdminFromRequest(request);
     if (!admin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -133,11 +132,32 @@ export async function POST(request: NextRequest) {
     } = body;
 
     const normalizedRegions = normalizeRegionsForSave(regions);
-    const sanitizedCountryUrls = sanitizeCountryUrlsForRegions(countryUrls, normalizedRegions);
-    const resolvedPrimaryUrl = getPrimaryOfferUrl(offerUrl, sanitizedCountryUrls, normalizedRegions);
+    const rawCountryUrls = sanitizeCountryUrlsForRegions(countryUrls, normalizedRegions);
+    const countryValidation = validateCountryUrlsMap(rawCountryUrls);
+    if (!countryValidation.valid) {
+      return NextResponse.json({ error: countryValidation.error }, { status: 400 });
+    }
+    const sanitizedCountryUrls = countryValidation.sanitized;
+    const rawPrimaryUrl = getPrimaryOfferUrl(offerUrl, sanitizedCountryUrls, normalizedRegions);
+    const resolvedPrimaryUrl = validateHttpUrl(rawPrimaryUrl);
 
-    if (!title || !brand || !shortDescription || !resolvedPrimaryUrl || !category) {
+    if (!title || !brand || !shortDescription || !rawPrimaryUrl || !category) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    }
+    if (!resolvedPrimaryUrl) {
+      return NextResponse.json(
+        { error: 'Offer URL must be a valid http:// or https:// address' },
+        { status: 400 }
+      );
+    }
+
+    const rawTermsUrl = typeof termsUrl === 'string' ? termsUrl.trim() : '';
+    const validTermsUrl = rawTermsUrl ? validateHttpUrl(rawTermsUrl) : null;
+    if (rawTermsUrl && !validTermsUrl) {
+      return NextResponse.json(
+        { error: 'Terms URL must be a valid http:// or https:// address' },
+        { status: 400 }
+      );
     }
 
     const rawSlug = createSlug(title);
@@ -158,7 +178,7 @@ export async function POST(request: NextRequest) {
         logoUrl: logoUrl || null,
         offerUrl: resolvedPrimaryUrl,
         countryUrls: JSON.stringify(sanitizedCountryUrls),
-        termsUrl: termsUrl ? termsUrl.trim() : null,
+        termsUrl: validTermsUrl,
         category,
         specialCategory: specialCategory || 'General Freebies',
         regions: JSON.stringify(normalizedRegions),

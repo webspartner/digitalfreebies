@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { verifyToken } from '@/lib/auth';
+import { getAdminFromRequest } from '@/lib/auth';
 import { logActivity } from '@/lib/audit';
 
 type PlacementSection = 'featured' | 'trending' | 'weeklyBest';
@@ -27,9 +27,7 @@ const SECTION_CONFIG: Record<
 };
 
 function authenticateAdmin(request: NextRequest) {
-  const authHeader = request.headers.get('authorization');
-  const token = authHeader?.replace('Bearer ', '');
-  return token ? verifyToken(token) : null;
+  return getAdminFromRequest(request);
 }
 
 // GET /api/admin/placements — Fetch all offers with placement & region data

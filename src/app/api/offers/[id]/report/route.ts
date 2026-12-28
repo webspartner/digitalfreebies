@@ -1,32 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { verifyToken } from '@/lib/auth';
+import { getAdminFromRequest, getClientIp } from '@/lib/auth';
 import { logActivity } from '@/lib/audit';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
-}
-
-function getClientIp(request: NextRequest): string {
-  const forwardedFor = request.headers.get('x-forwarded-for');
-  if (forwardedFor) {
-    const firstIp = forwardedFor.split(',')[0].trim();
-    if (firstIp) {
-      return firstIp === '::1' || firstIp === '::ffff:127.0.0.1'
-        ? '127.0.0.1'
-        : firstIp.replace(/^::ffff:/, '');
-    }
-  }
-
-  const realIp = request.headers.get('x-real-ip') || request.headers.get('cf-connecting-ip');
-  if (realIp) {
-    const cleaned = realIp.trim();
-    return cleaned === '::1' || cleaned === '::ffff:127.0.0.1'
-      ? '127.0.0.1'
-      : cleaned.replace(/^::ffff:/, '');
-  }
-
-  return '127.0.0.1';
 }
 
 // POST /api/offers/[id]/report - Record a "Not Working" click per unique IP
@@ -98,12 +76,10 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   }
 }
 
-// DELETE /api/offers/[id]/report - Clear all "Not Working" reports for an offer (admin only)
+// DELETE /api/offers/[id]/report - Clear all "Not Working" reports for an offer (admin/moderator)
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
   try {
-    const authHeader = request.headers.get('authorization');
-    const token = authHeader?.replace('Bearer ', '');
-    const admin = token ? verifyToken(token) : null;
+    const admin = getAdminFromRequest(request);
     if (!admin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }

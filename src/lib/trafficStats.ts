@@ -59,9 +59,13 @@ export async function recordPageView(visitorHash: string, isNewVisitSession: boo
   const dayRecord = store.days[today];
   dayRecord.pageViews += 1;
 
+  const MAX_VISITOR_HASHES_PER_DAY = 50000;
   if (isNewVisitSession || !dayRecord.visitorHashes.includes(visitorHash)) {
     dayRecord.visits += 1;
-    if (!dayRecord.visitorHashes.includes(visitorHash)) {
+    if (
+      dayRecord.visitorHashes.length < MAX_VISITOR_HASHES_PER_DAY &&
+      !dayRecord.visitorHashes.includes(visitorHash)
+    ) {
       dayRecord.visitorHashes.push(visitorHash);
     }
   }

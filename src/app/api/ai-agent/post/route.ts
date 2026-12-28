@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'crypto';
 import { promises as fs } from 'fs';
 import path from 'path';
 import prisma from '@/lib/prisma';
@@ -12,8 +13,20 @@ import {
 } from '@/lib/countryUrls';
 import { getTechnicalSettings } from '@/lib/technicalSettings';
 import { logActivity } from '@/lib/audit';
+import {
+  detectImageMagicBytes,
+  safeFetchExternal,
+  validateCountryUrlsMap,
+  validateHttpUrl,
+} from '@/lib/urlSafety';
 
-const DEFAULT_TEMP_API_KEY = process.env.AI_AGENT_API_KEY || 'df-ai-agent-temp-2026';
+const FORBIDDEN_DEFAULT_KEY = 'df-ai-agent-temp-2026';
+
+function timingSafeStringEqual(a: string, b: string): boolean {
+  const hashA = crypto.createHash('sha256').update(a, 'utf8').digest();
+  const hashB = crypto.createHash('sha256').update(b, 'utf8').digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
 
 const MIME_TO_EXT: Record<string, string> = {
   'image/png': '.png',
@@ -26,29 +39,50 @@ const MIME_TO_EXT: Record<string, string> = {
   'image/vnd.microsoft.icon': '.ico',
 };
 
-const ALLOWED_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif', '.ico']);
-
 async function isValidAgentKey(providedKey: string | null): Promise<boolean> {
   if (!providedKey) return false;
   const trimmed = providedKey.trim();
-  if (trimmed === DEFAULT_TEMP_API_KEY) return true;
+  if (!trimmed || timingSafeStringEqual(trimmed, FORBIDDEN_DEFAULT_KEY)) {
+    return false;
+  }
+
+  const configuredKeys: string[] = [];
+  const envKey = (process.env.AI_AGENT_API_KEY || '').trim();
+  if (envKey && envKey !== FORBIDDEN_DEFAULT_KEY) {
+    configuredKeys.push(envKey);
+  }
 
   try {
     const settings = await getTechnicalSettings();
     const customEntry = settings.customApis?.find(
       (item) => item.envKey === 'AI_AGENT_API_KEY' && item.value.trim().length > 0
     );
-    if (customEntry && trimmed === customEntry.value.trim()) {
-      return true;
+    const customKey = customEntry?.value.trim() || '';
+    if (customKey && customKey !== FORBIDDEN_DEFAULT_KEY) {
+      configuredKeys.push(customKey);
     }
   } catch {
     // ignore settings read errors
   }
 
-  return false;
+  // Fail closed when no valid AI_AGENT_API_KEY is configured
+  if (configuredKeys.length === 0) return false;
+
+  let matched = false;
+  for (const expected of configuredKeys) {
+    if (timingSafeStringEqual(trimmed, expected)) {
+      matched = true;
+    }
+  }
+  return matched;
 }
 
-function extractApiKey(request: NextRequest, bodyKey?: string): string | null {
+function extractApiKey(request: NextRequest): string | null {
+  // Reject query-string API keys to prevent credential leakage in access logs
+  if (request.nextUrl.searchParams.has('key') || request.nextUrl.searchParams.has('apiKey')) {
+    return null;
+  }
+
   const authHeader = request.headers.get('authorization');
   if (authHeader?.toLowerCase().startsWith('bearer ')) {
     return authHeader.slice(7).trim();
@@ -57,10 +91,6 @@ function extractApiKey(request: NextRequest, bodyKey?: string): string | null {
     request.headers.get('x-api-key') || request.headers.get('x-agent-key');
   if (headerKey) return headerKey.trim();
 
-  const urlKey = request.nextUrl.searchParams.get('key') || request.nextUrl.searchParams.get('apiKey');
-  if (urlKey) return urlKey.trim();
-
-  if (bodyKey && typeof bodyKey === 'string') return bodyKey.trim();
   return null;
 }
 
@@ -91,13 +121,13 @@ async function resolveAndSaveImage(
 
   // 1. Multipart File instance
   if (typeof File !== 'undefined' && input instanceof File && input.size > 0) {
-    const origExt = path.extname(input.name || '').toLowerCase();
-    const ext = ALLOWED_EXTS.has(origExt)
-      ? origExt
-      : MIME_TO_EXT[input.type?.toLowerCase()] || '.png';
-    const filename = `${safePrefix}-${uniqueSuffix}${ext}`;
-    const filepath = path.resolve(uploadDir, filename);
+    if (input.size > 10 * 1024 * 1024) return null;
     const buffer = Buffer.from(await input.arrayBuffer());
+    const detected = detectImageMagicBytes(buffer);
+    if (!detected) return null;
+    const filename = `${safePrefix}-${uniqueSuffix}${detected.ext}`;
+    const filepath = path.resolve(uploadDir, filename);
+    if (!filepath.startsWith(uploadDir + path.sep)) return null;
     await fs.writeFile(filepath, buffer);
     return `/images/${folder}/${filename}`;
   }
@@ -107,57 +137,61 @@ async function resolveAndSaveImage(
   if (!str) return null;
 
   // 2. Already a local path (e.g. "/images/offers/...")
-  if (str.startsWith('/images/')) {
+  if (str.startsWith('/images/') && !str.includes('..')) {
     return str;
   }
 
   // 3. Data URL: data:image/png;base64,iVBOR...
   const dataUrlMatch = str.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
   if (dataUrlMatch) {
-    const mime = dataUrlMatch[1].toLowerCase();
-    const base64Data = dataUrlMatch[2];
-    const ext = MIME_TO_EXT[mime] || '.png';
-    const filename = `${safePrefix}-${uniqueSuffix}${ext}`;
+    const buffer = Buffer.from(dataUrlMatch[2], 'base64');
+    if (buffer.length <= 0 || buffer.length > 10 * 1024 * 1024) return null;
+    const detected = detectImageMagicBytes(buffer);
+    if (!detected) return null;
+    const filename = `${safePrefix}-${uniqueSuffix}${detected.ext}`;
     const filepath = path.resolve(uploadDir, filename);
-    await fs.writeFile(filepath, Buffer.from(base64Data, 'base64'));
+    if (!filepath.startsWith(uploadDir + path.sep)) return null;
+    await fs.writeFile(filepath, buffer);
     return `/images/${folder}/${filename}`;
   }
 
-  // 4. Remote HTTP/HTTPS URL
+  // 4. Remote HTTP/HTTPS URL (SSRF-safe fetch with DNS validation + magic-byte verification)
   if (/^https?:\/\//i.test(str)) {
-    if (!downloadRemote) return str;
+    const safeUrl = validateHttpUrl(str);
+    if (!safeUrl) return null;
+    if (!downloadRemote) return safeUrl;
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 12000);
-      const res = await fetch(str, {
-        signal: controller.signal,
+      const res = await safeFetchExternal(safeUrl, {
+        timeoutMs: 12000,
+        maxRedirects: 3,
         headers: {
           'User-Agent': 'Mozilla/5.0 (compatible; DigitalFreebiesBot/1.0)',
         },
       });
-      clearTimeout(timeout);
 
-      if (!res.ok) return str;
+      if (!res.ok) return null;
 
       const contentType = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-      const urlPath = new URL(str).pathname;
-      const urlExt = path.extname(urlPath).toLowerCase();
-      const ext =
-        MIME_TO_EXT[contentType] ||
-        (ALLOWED_EXTS.has(urlExt) ? urlExt : '.png');
+      if (contentType && !MIME_TO_EXT[contentType]) {
+        return null;
+      }
 
       const arrayBuffer = await res.arrayBuffer();
       if (arrayBuffer.byteLength <= 0 || arrayBuffer.byteLength > 10 * 1024 * 1024) {
-        return str;
+        return null;
       }
 
-      const filename = `${safePrefix}-${uniqueSuffix}${ext}`;
+      const buffer = Buffer.from(arrayBuffer);
+      const detected = detectImageMagicBytes(buffer);
+      if (!detected) return null;
+
+      const filename = `${safePrefix}-${uniqueSuffix}${detected.ext}`;
       const filepath = path.resolve(uploadDir, filename);
-      await fs.writeFile(filepath, Buffer.from(arrayBuffer));
+      if (!filepath.startsWith(uploadDir + path.sep)) return null;
+      await fs.writeFile(filepath, buffer);
       return `/images/${folder}/${filename}`;
     } catch {
-      // Fallback to using the external URL directly if download fails
-      return str;
+      return null;
     }
   }
 
@@ -165,9 +199,12 @@ async function resolveAndSaveImage(
   if (str.length > 100 && /^[A-Za-z0-9+/=\r\n]+$/.test(str)) {
     try {
       const buffer = Buffer.from(str, 'base64');
-      if (buffer.length > 32) {
-        const filename = `${safePrefix}-${uniqueSuffix}.png`;
+      if (buffer.length > 32 && buffer.length <= 10 * 1024 * 1024) {
+        const detected = detectImageMagicBytes(buffer);
+        if (!detected) return null;
+        const filename = `${safePrefix}-${uniqueSuffix}${detected.ext}`;
         const filepath = path.resolve(uploadDir, filename);
+        if (!filepath.startsWith(uploadDir + path.sep)) return null;
         await fs.writeFile(filepath, buffer);
         return `/images/${folder}/${filename}`;
       }
@@ -176,7 +213,7 @@ async function resolveAndSaveImage(
     }
   }
 
-  return str;
+  return null;
 }
 
 async function generateUniqueSlug(baseTitle: string, requestedSlug?: string): Promise<string> {
@@ -275,12 +312,18 @@ async function createOrUpdateSingleOffer(item: SingleOfferPayload) {
   }
   const aliasedRegions = Array.isArray(rawRegions) ? mapRegionAliases(rawRegions) : rawRegions;
   const normalizedRegions = normalizeRegionsForSave(aliasedRegions);
-  const sanitizedCountryUrls = sanitizeCountryUrlsForRegions(item.countryUrls, normalizedRegions);
-  const offerUrl = getPrimaryOfferUrl(rawOfferUrl, sanitizedCountryUrls, normalizedRegions);
+  const rawSanitizedCountryUrls = sanitizeCountryUrlsForRegions(item.countryUrls, normalizedRegions);
+  const countryValidation = validateCountryUrlsMap(rawSanitizedCountryUrls);
+  if (!countryValidation.valid) {
+    throw new Error(countryValidation.error || `Invalid countryUrls for "${title}"`);
+  }
+  const sanitizedCountryUrls = countryValidation.sanitized;
+  const rawPrimaryUrl = getPrimaryOfferUrl(rawOfferUrl, sanitizedCountryUrls, normalizedRegions);
+  const offerUrl = validateHttpUrl(rawPrimaryUrl);
 
   if (!offerUrl) {
     throw new Error(
-      `Missing required field: provide "offerUrl" (for Global) or "countryUrls" (for regional offers) for "${title}"`
+      `Missing or invalid URL: provide a valid http(s):// "offerUrl" (for Global) or "countryUrls" (for regional offers) for "${title}"`
     );
   }
 
@@ -418,10 +461,14 @@ async function createOrUpdateSingleOffer(item: SingleOfferPayload) {
       ? item.metaDescription.trim()
       : shortDescription.slice(0, 160);
 
-  const termsUrl =
+  const rawTermsUrl =
     typeof item.termsUrl === 'string' && item.termsUrl.trim()
       ? item.termsUrl.trim()
       : null;
+  const termsUrl = rawTermsUrl ? validateHttpUrl(rawTermsUrl) : null;
+  if (rawTermsUrl && !termsUrl) {
+    throw new Error(`Invalid termsUrl for "${title}": must start with http:// or https://`);
+  }
 
   const expiresAt =
     item.expiresAt && !isNaN(Date.parse(String(item.expiresAt)))
@@ -502,8 +549,7 @@ export async function GET() {
       'Temporary AI Agent Ingestion API for DigitalFreebies.io. Allows an AI agent to directly publish freebies (single offer or batch of offers) including title, brand, descriptions, categories, regions, and images (via URL, Base64 data URL, or multipart/form-data file upload).',
     authentication: {
       headers: ['Authorization: Bearer <API_KEY>', 'x-api-key: <API_KEY>'],
-      queryParam: '?key=<API_KEY>',
-      bodyField: 'apiKey',
+      note: 'Query-string and body API keys are disabled for security. Send your key in the Authorization or x-api-key header.',
     },
     acceptedContentTypes: ['application/json', 'multipart/form-data'],
     categories: [
@@ -606,16 +652,16 @@ export async function POST(request: NextRequest) {
 
     // 1. Handle multipart/form-data (when agent uploads binary image files + fields)
     if (contentType.includes('multipart/form-data')) {
-      const formData = await request.formData();
-      const bodyKey = formData.get('apiKey') as string | null;
-      const apiKey = extractApiKey(request, bodyKey || undefined);
+      const apiKey = extractApiKey(request);
 
       if (!(await isValidAgentKey(apiKey))) {
         return NextResponse.json(
-          { error: 'Unauthorized: Invalid or missing AI Agent API key' },
+          { error: 'Unauthorized: Invalid or missing AI Agent API key (use Authorization or x-api-key header)' },
           { status: 401 }
         );
       }
+
+      const formData = await request.formData();
 
       const payload: SingleOfferPayload = {
         title: (formData.get('title') as string) || undefined,
@@ -667,15 +713,16 @@ export async function POST(request: NextRequest) {
     }
 
     // 2. Handle application/json (single offer object OR { offers: [...] } batch)
-    const body = await request.json();
-    const apiKey = extractApiKey(request, body?.apiKey);
+    const apiKey = extractApiKey(request);
 
     if (!(await isValidAgentKey(apiKey))) {
       return NextResponse.json(
-        { error: 'Unauthorized: Invalid or missing AI Agent API key' },
+        { error: 'Unauthorized: Invalid or missing AI Agent API key (use Authorization or x-api-key header)' },
         { status: 401 }
       );
     }
+
+    const body = await request.json();
 
     const origin = process.env.NEXT_PUBLIC_SITE_URL || request.nextUrl.origin;
 
@@ -757,7 +804,8 @@ export async function POST(request: NextRequest) {
   } catch (error: unknown) {
     console.error('AI Agent post error:', error);
     const message = error instanceof Error ? error.message : 'Failed to publish offer';
-    const status = message.startsWith('Missing required') ? 400 : 500;
+    const status =
+      message.startsWith('Missing') || message.startsWith('Invalid') ? 400 : 500;
     return NextResponse.json({ success: false, error: message }, { status });
   }
 }

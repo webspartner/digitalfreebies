@@ -59,21 +59,14 @@ export default function AdminPersonalDashboardPage() {
   const [success, setSuccess] = useState('');
 
   useEffect(() => {
-    const token = localStorage.getItem('admin_token');
-    if (!token) {
-      router.push('/df-admin77/login');
-      return;
-    }
-    fetchProfileData(token);
+    fetchProfileData();
   }, [router]);
 
-  const fetchProfileData = async (token?: string) => {
-    const t = token || localStorage.getItem('admin_token');
-    if (!t) return;
+  const fetchProfileData = async () => {
     setLoading(true);
     try {
       const res = await fetch('/api/admin/profile', {
-        headers: { Authorization: `Bearer ${t}` },
+        credentials: 'same-origin',
       });
       if (res.status === 401) {
         router.push('/df-admin77/login');
@@ -104,8 +97,8 @@ export default function AdminPersonalDashboardPage() {
         setError('New passwords do not match');
         return;
       }
-      if (newPassword.length < 6) {
-        setError('New password must be at least 6 characters long');
+      if (newPassword.length < 12) {
+        setError('New staff password must be at least 12 characters long');
         return;
       }
     }
@@ -119,16 +112,13 @@ export default function AdminPersonalDashboardPage() {
       confirmedCurrentPassword = prompted;
     }
 
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     setSavingProfile(true);
     try {
       const res = await fetch('/api/admin/profile', {
         method: 'PUT',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           username: username.trim(),
@@ -144,9 +134,6 @@ export default function AdminPersonalDashboardPage() {
         return;
       }
 
-      if (data.token) {
-        localStorage.setItem('admin_token', data.token);
-      }
       if (data.profile) {
         setProfile(data.profile);
         localStorage.setItem(
@@ -165,7 +152,7 @@ export default function AdminPersonalDashboardPage() {
       setNewPassword('');
       setConfirmNewPassword('');
       setSuccess(data.message || 'Your profile settings have been saved.');
-      fetchProfileData(data.token || token);
+      fetchProfileData();
     } catch {
       setError('Network error while saving profile');
     } finally {
@@ -176,14 +163,12 @@ export default function AdminPersonalDashboardPage() {
   const handleStart2FASetup = async () => {
     setError('');
     setSuccess('');
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
 
     setProcessing2FA(true);
     try {
       const res = await fetch('/api/admin/profile/2fa', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'same-origin',
       });
       const data = await res.json();
       if (!res.ok) {
@@ -204,16 +189,14 @@ export default function AdminPersonalDashboardPage() {
     e.preventDefault();
     setError('');
     setSuccess('');
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
 
     setProcessing2FA(true);
     try {
       const res = await fetch('/api/admin/profile/2fa', {
         method: 'PUT',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           secret: setupSecret,
@@ -230,7 +213,7 @@ export default function AdminPersonalDashboardPage() {
       setSetupOtpAuthUrl('');
       setVerificationCode('');
       setSuccess('Two-Factor Authentication (2FA) is now active on your account.');
-      fetchProfileData(token);
+      fetchProfileData();
     } catch {
       setError('Network error enabling 2FA');
     } finally {
@@ -242,16 +225,14 @@ export default function AdminPersonalDashboardPage() {
     e.preventDefault();
     setError('');
     setSuccess('');
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
 
     setProcessing2FA(true);
     try {
       const res = await fetch('/api/admin/profile/2fa', {
         method: 'DELETE',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           password: disablePassword || undefined,
@@ -268,7 +249,7 @@ export default function AdminPersonalDashboardPage() {
       setDisablePassword('');
       setDisableCode('');
       setSuccess('Two-Factor Authentication (2FA) has been disabled on your account.');
-      fetchProfileData(token);
+      fetchProfileData();
     } catch {
       setError('Network error disabling 2FA');
     } finally {
@@ -443,7 +424,7 @@ export default function AdminPersonalDashboardPage() {
                 </div>
 
                 <div className={styles.formGroup}>
-                  <label className={styles.formLabel}>New Password (min 6 chars)</label>
+                  <label className={styles.formLabel}>New Password (min 12 chars)</label>
                   <div className={styles.passwordInputWrapper}>
                     <input
                       type={showNewPassword ? 'text' : 'password'}
@@ -451,7 +432,7 @@ export default function AdminPersonalDashboardPage() {
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="Leave blank to keep current"
-                      minLength={6}
+                      minLength={12}
                       autoComplete="new-password"
                     />
                     <button
@@ -474,7 +455,7 @@ export default function AdminPersonalDashboardPage() {
                       value={confirmNewPassword}
                       onChange={(e) => setConfirmNewPassword(e.target.value)}
                       placeholder="Confirm new password"
-                      minLength={6}
+                      minLength={12}
                       autoComplete="new-password"
                     />
                     <button

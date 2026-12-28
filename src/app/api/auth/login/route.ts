@@ -198,7 +198,7 @@ export async function POST(request: NextRequest) {
 
     const response = NextResponse.json(
       {
-        token,
+        authenticated: true,
         rememberMe: isRememberMe,
         user: {
           id: admin.id,

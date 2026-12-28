@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { verifyToken, isFullAdmin, hashPassword, verifyPassword } from '@/lib/auth';
+import { getAdminFromRequest, isFullAdmin, hashPassword, verifyPassword } from '@/lib/auth';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -9,10 +9,8 @@ interface RouteContext {
 // PUT /api/users/[id] - Update staff username, email, role, and/or password (Admin only)
 export async function PUT(request: NextRequest, { params }: RouteContext) {
   try {
-    const authHeader = request.headers.get('Authorization');
-    const token = authHeader?.replace('Bearer ', '');
-    const decoded = token ? verifyToken(token) : null;
-    if (!token || !decoded) {
+    const decoded = getAdminFromRequest(request);
+    if (!decoded) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     if (!isFullAdmin(decoded)) {
@@ -100,8 +98,8 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
     }
 
     if (password) {
-      if (password.length < 6) {
-        return NextResponse.json({ error: 'Password must be at least 6 characters' }, { status: 400 });
+      if (password.length < 12) {
+        return NextResponse.json({ error: 'Staff password must be at least 12 characters long' }, { status: 400 });
       }
       dataToUpdate.passwordHash = hashPassword(password);
     }
@@ -142,10 +140,8 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
 // DELETE /api/users/[id] - Delete an admin or moderator account (Admin only)
 export async function DELETE(request: NextRequest, { params }: RouteContext) {
   try {
-    const authHeader = request.headers.get('Authorization');
-    const token = authHeader?.replace('Bearer ', '');
-    const decoded = token ? verifyToken(token) : null;
-    if (!token || !decoded) {
+    const decoded = getAdminFromRequest(request);
+    if (!decoded) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     if (!isFullAdmin(decoded)) {

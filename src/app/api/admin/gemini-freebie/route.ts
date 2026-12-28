@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAdminFromRequest } from '@/lib/auth';
+import { getAdminFromRequest, isFullAdmin } from '@/lib/auth';
 import {
   getGeminiApiKey,
   getTechnicalSettings,
   saveTechnicalSettings,
 } from '@/lib/technicalSettings';
+import { safeFetchExternal } from '@/lib/urlSafety';
 
 interface ScrapedPageContext {
   pageTitle: string;
@@ -150,17 +151,15 @@ async function scrapeOfferUrl(offerUrl: string): Promise<ScrapedPageContext> {
   }
 
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4500);
-    const res = await fetch(normalizedUrl, {
-      signal: controller.signal,
+    const res = await safeFetchExternal(normalizedUrl, {
+      timeoutMs: 4500,
+      maxRedirects: 3,
       headers: {
         'User-Agent':
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
         Accept: 'text/html,application/xhtml+xml',
       },
     });
-    clearTimeout(timer);
 
     if (!res.ok) return empty;
     const html = (await res.text()).slice(0, 120000);
@@ -318,11 +317,14 @@ export async function GET(request: NextRequest) {
   });
 }
 
-// PUT /api/admin/gemini-freebie - Save Gemini API Key directly
+// PUT /api/admin/gemini-freebie - Save Gemini API Key directly (Admin only)
 export async function PUT(request: NextRequest) {
   const admin = getAdminFromRequest(request);
   if (!admin) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  if (!isFullAdmin(admin)) {
+    return NextResponse.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
   }
 
   try {

@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { verifyToken, isFullAdmin, hashPassword, verifyPassword } from '@/lib/auth';
+import { getAdminFromRequest, isFullAdmin, hashPassword, verifyPassword } from '@/lib/auth';
 
 // GET /api/users - List all admin and moderator accounts (Admin only)
 export async function GET(request: NextRequest) {
   try {
-    const authHeader = request.headers.get('Authorization');
-    const token = authHeader?.replace('Bearer ', '');
-    const admin = token ? verifyToken(token) : null;
+    const admin = getAdminFromRequest(request);
     if (!admin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -38,9 +36,7 @@ export async function GET(request: NextRequest) {
 // POST /api/users - Create a new admin or moderator account (Admin only)
 export async function POST(request: NextRequest) {
   try {
-    const authHeader = request.headers.get('Authorization');
-    const token = authHeader?.replace('Bearer ', '');
-    const admin = token ? verifyToken(token) : null;
+    const admin = getAdminFromRequest(request);
     if (!admin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -75,8 +71,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Username must be at least 3 characters' }, { status: 400 });
     }
 
-    if (password.length < 6) {
-      return NextResponse.json({ error: 'Password must be at least 6 characters' }, { status: 400 });
+    if (password.length < 12) {
+      return NextResponse.json({ error: 'Staff password must be at least 12 characters long' }, { status: 400 });
     }
 
     const cleanEmail = typeof email === 'string' && email.trim() ? email.trim().toLowerCase() : null;

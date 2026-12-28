@@ -88,13 +88,19 @@ export default function AdminOffersPage() {
   const router = useRouter();
 
   useEffect(() => {
-    const token = localStorage.getItem('admin_token');
-    if (!token) {
-      router.push('/df-admin77/login');
-      return;
-    }
-    fetchOffers();
-    fetchCategories();
+    fetch('/api/admin/profile', { credentials: 'same-origin' })
+      .then((res) => {
+        if (res.status === 401) {
+          router.push('/df-admin77/login');
+          return;
+        }
+        fetchOffers();
+        fetchCategories();
+      })
+      .catch(() => {
+        fetchOffers();
+        fetchCategories();
+      });
   }, [router]);
 
   const fetchOffers = async () => {
@@ -143,11 +149,10 @@ export default function AdminOffersPage() {
 
   const handleDelete = async (id: number) => {
     if (!(await confirm('Are you sure you want to delete this freebie?'))) return;
-    const token = localStorage.getItem('admin_token');
     try {
       await fetch(`/api/offers/${id}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'same-origin',
       });
       setOffers((prev) => prev.filter((o) => o.id !== id));
     } catch (error) {
@@ -156,13 +161,12 @@ export default function AdminOffersPage() {
   };
 
   const handleToggle = async (id: number, isActive: boolean) => {
-    const token = localStorage.getItem('admin_token');
     try {
       await fetch(`/api/offers/${id}`, {
         method: 'PUT',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ isActive: !isActive }),
       });

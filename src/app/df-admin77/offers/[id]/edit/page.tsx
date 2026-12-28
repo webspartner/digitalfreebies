@@ -92,9 +92,15 @@ export default function EditOfferPage({ params }: PageProps) {
   const router = useRouter();
 
   useEffect(() => {
-    const token = localStorage.getItem('admin_token');
-    if (!token) { router.push('/df-admin77/login'); return; }
-    fetchOffer(token);
+    fetch('/api/admin/profile', { credentials: 'same-origin' })
+      .then((res) => {
+        if (res.status === 401) {
+          router.push('/df-admin77/login');
+          return;
+        }
+        fetchOffer();
+      })
+      .catch(() => fetchOffer());
 
     fetch('/api/categories')
       .then((res) => res.json())
@@ -119,17 +125,14 @@ export default function EditOfferPage({ params }: PageProps) {
       return;
     }
 
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     setAiGenerating(true);
     setAiStatusMessage('Generating Brand, Descriptions and SEO with Gemini AI...');
     try {
       const res = await fetch('/api/admin/gemini-freebie', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           title: cleanTitle,
@@ -172,10 +175,10 @@ export default function EditOfferPage({ params }: PageProps) {
     }
   };
 
-  const fetchOffer = async (token: string) => {
+  const fetchOffer = async () => {
     try {
       const res = await fetch(`/api/offers/${id}`, {
-        headers: { 'Authorization': `Bearer ${token}` },
+        credentials: 'same-origin',
       });
       const data = await res.json();
 
@@ -303,13 +306,12 @@ export default function EditOfferPage({ params }: PageProps) {
 
     setLoading(true);
 
-    const token = localStorage.getItem('admin_token');
     try {
       const res = await fetch(`/api/offers/${id}`, {
         method: 'PUT',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
         },
         body: JSON.stringify({
           ...form,
@@ -322,7 +324,6 @@ export default function EditOfferPage({ params }: PageProps) {
 
       if (!res.ok) {
         if (res.status === 401) {
-          localStorage.removeItem('admin_token');
           localStorage.removeItem('admin_user');
           await alert('Your session has expired. Please log in again.');
           router.push('/df-admin77/login');

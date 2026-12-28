@@ -152,22 +152,14 @@ export default function AdminNewsletterPage() {
   const [syncingPlatform, setSyncingPlatform] = useState(false);
 
   useEffect(() => {
-    const token = localStorage.getItem('admin_token');
-    if (!token) {
-      router.push('/df-admin77/login');
-      return;
-    }
-    fetchNewsletterData(token);
+    fetchNewsletterData();
   }, [router]);
 
-  const fetchNewsletterData = async (tokenOverride?: string) => {
-    const token = tokenOverride || localStorage.getItem('admin_token');
-    if (!token) return;
-
+  const fetchNewsletterData = async () => {
     setLoading(true);
     try {
       const res = await fetch('/api/admin/newsletter', {
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'same-origin',
       });
       if (res.status === 401) {
         router.push('/df-admin77/login');
@@ -282,17 +274,14 @@ export default function AdminNewsletterPage() {
     e.preventDefault();
     if (!newEmailsInput.trim()) return;
 
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     setAddingEmails(true);
     setFeedback(null);
     try {
       const res = await fetch('/api/admin/newsletter', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           action: 'add_subscribers',
@@ -316,15 +305,12 @@ export default function AdminNewsletterPage() {
 
   // Toggle status
   const handleToggleStatus = async (id: string) => {
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     try {
       const res = await fetch('/api/admin/newsletter', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ action: 'toggle_status', id }),
       });
@@ -340,13 +326,11 @@ export default function AdminNewsletterPage() {
   // Delete subscriber
   const handleDeleteSubscriber = async (id: string, email: string) => {
     if (!(await confirm(`Remove "${email}" from the newsletter list?`))) return;
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
 
     try {
       const res = await fetch(`/api/admin/newsletter?id=${encodeURIComponent(id)}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'same-origin',
       });
       const data = await res.json();
       if (res.ok) {
@@ -426,9 +410,6 @@ export default function AdminNewsletterPage() {
       }
     }
 
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     if (isTest) setSendingTest(true);
     else setSendingCampaign(true);
     setFeedback(null);
@@ -436,9 +417,9 @@ export default function AdminNewsletterPage() {
     try {
       const res = await fetch('/api/admin/newsletter', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           action: 'send_campaign',
@@ -474,17 +455,15 @@ export default function AdminNewsletterPage() {
   // Save Marketing Platform
   const handleSavePlatform = async (e: React.FormEvent) => {
     e.preventDefault();
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
 
     setSavingPlatform(true);
     setFeedback(null);
     try {
       const res = await fetch('/api/admin/newsletter', {
         method: 'PUT',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(platform),
       });
@@ -510,17 +489,14 @@ export default function AdminNewsletterPage() {
 
   // Sync All Subscribers to Platform
   const handleSyncAll = async () => {
-    const token = localStorage.getItem('admin_token');
-    if (!token) return;
-
     setSyncingPlatform(true);
     setFeedback(null);
     try {
       const res = await fetch('/api/admin/newsletter', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ action: 'sync_all' }),
       });

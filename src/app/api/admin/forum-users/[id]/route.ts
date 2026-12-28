@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { verifyToken, hashPassword } from '@/lib/auth';
+import { getAdminFromRequest, hashPassword } from '@/lib/auth';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -9,9 +9,7 @@ interface RouteContext {
 // PUT /api/admin/forum-users/[id] - Update a forum user's username, email, or password
 export async function PUT(request: NextRequest, { params }: RouteContext) {
   try {
-    const authHeader = request.headers.get('Authorization');
-    const token = authHeader?.replace('Bearer ', '');
-    const admin = token ? verifyToken(token) : null;
+    const admin = getAdminFromRequest(request);
     if (!admin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -200,9 +198,7 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
 // DELETE /api/admin/forum-users/[id] - Delete a forum user (and optionally their posts/comments)
 export async function DELETE(request: NextRequest, { params }: RouteContext) {
   try {
-    const authHeader = request.headers.get('Authorization');
-    const token = authHeader?.replace('Bearer ', '');
-    const admin = token ? verifyToken(token) : null;
+    const admin = getAdminFromRequest(request);
     if (!admin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }

@@ -3,6 +3,23 @@ import prisma from '@/lib/prisma';
 import { createSlug } from '@/lib/utils';
 import { getUserFromRequest } from '@/lib/auth';
 import { checkForumBan } from '@/lib/forumBan';
+import { validateHttpUrl } from '@/lib/urlSafety';
+
+const PUBLIC_FORUM_POST_SELECT = {
+  id: true,
+  title: true,
+  slug: true,
+  dealUrl: true,
+  brand: true,
+  category: true,
+  description: true,
+  authorName: true,
+  userId: true,
+  upvotes: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
 
 // GET /api/forum - List approved forum posts
 export async function GET(request: NextRequest) {
@@ -41,7 +58,8 @@ export async function GET(request: NextRequest) {
         orderBy,
         skip: (page - 1) * limit,
         take: limit,
-        include: {
+        select: {
+          ...PUBLIC_FORUM_POST_SELECT,
           _count: {
             select: { comments: true },
           },
@@ -106,13 +124,20 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { title, dealUrl, brand, category, description } = body;
 
-    if (!title || !title.trim()) {
+    if (!title || typeof title !== 'string' || !title.trim()) {
       return NextResponse.json({ error: 'Title is required' }, { status: 400 });
     }
-    if (!dealUrl || !dealUrl.trim()) {
+    if (!dealUrl || typeof dealUrl !== 'string' || !dealUrl.trim()) {
       return NextResponse.json({ error: 'Deal URL is required' }, { status: 400 });
     }
-    if (!description || !description.trim()) {
+    const validDealUrl = validateHttpUrl(dealUrl);
+    if (!validDealUrl) {
+      return NextResponse.json(
+        { error: 'Deal URL must be a valid http:// or https:// address' },
+        { status: 400 }
+      );
+    }
+    if (!description || typeof description !== 'string' || !description.trim()) {
       return NextResponse.json({ error: 'Description is required' }, { status: 400 });
     }
 
@@ -123,18 +148,19 @@ export async function POST(request: NextRequest) {
 
     const newPost = await prisma.forumPost.create({
       data: {
-        title: title.trim(),
+        title: title.trim().slice(0, 160),
         slug,
-        dealUrl: dealUrl.trim(),
-        brand: brand?.trim() || null,
-        category: category?.trim() || 'General',
-        description: description.trim(),
+        dealUrl: validDealUrl,
+        brand: typeof brand === 'string' && brand.trim() ? brand.trim().slice(0, 80) : null,
+        category: typeof category === 'string' && category.trim() ? category.trim().slice(0, 40) : 'General',
+        description: description.trim().slice(0, 5000),
         authorName: authUser.username,
         authorEmail: authUser.email || null,
         userId: authUser.id,
         ipAddress: banStatus.ip,
         status: 'pending', // Pending admin approval to maintain quality
       },
+      select: PUBLIC_FORUM_POST_SELECT,
     });
 
     const { logActivity } = await import('@/lib/audit');
